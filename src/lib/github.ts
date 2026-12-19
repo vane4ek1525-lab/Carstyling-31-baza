@@ -1,0 +1,204 @@
+// Хранилище данных в приватном репозитории GitHub (файл data.json) через GitHub API.
+export type GhConfig = { repo: string; token: string; path: string };
+export type RemoteData = {
+  clients: any[];
+  appointments: any[];
+  studioSettings: unknown | null;
+  neonColor: string;
+  updatedAt: string;
+};
+export type Payload = Omit<RemoteData, "updatedAt">;
+
+const API = "https://api.github.com";
+const CFG_KEY = "carstyling31-gh-config";
+const TIMEOUT_MS = 20000;
+
+export function loadConfig(): GhConfig | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(CFG_KEY) || "null");
+    return v && v.repo && v.token ? { repo: v.repo, token: v.token, path: v.path || "data.json" } : null;
+  } catch {
+    return null;
+  }
+}
+export function storeConfig(cfg: GhConfig | null) {
+  if (cfg) localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  else localStorage.removeItem(CFG_KEY);
+}
+
+// ---- IndexedDB: офлайн-копия облачных данных ----
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("carstyling31", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("kv");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+export async function cacheGet(): Promise<RemoteData | null> {
+  try {
+    const db = await openDb();
+    return await new Promise(resolve => {
+      const r = db.transaction("kv").objectStore("kv").get("remote");
+      r.onsuccess = () => resolve((r.result as RemoteData) || null);
+      r.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
+}
+export async function cacheSet(data: RemoteData | null) {
+  try {
+    const db = await openDb();
+    await new Promise<void>(resolve => {
+      const tx = db.transaction("kv", "readwrite");
+      if (data) tx.objectStore("kv").put(data, "remote");
+      else tx.objectStore("kv").delete("remote");
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    /* кэш необязателен */
+  }
+}
+
+// ---- утилиты ----
+export class GhError extends Error {
+  status: number;
+  constructor(message: string, status = 0) {
+    super(message);
+    this.status = status;
+  }
+}
+function b64encode(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + 0x8000)));
+  return btoa(bin);
+}
+function b64decode(b64: string): string {
+  const bin = atob(b64.replace(/\s/g, ""));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+async function call(cfg: GhConfig, path: string, init: RequestInit = {}, extra: Record<string, string> = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    return await fetch(API + path, {
+      ...init,
+      cache: "no-store",
+      signal: ctrl.signal,
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        Accept: "application/vnd.github+json",
+        ...((init.headers as Record<string, string> | undefined) || {}),
+        ...extra,
+      },
+    });
+  } catch {
+    throw new GhError("Нет связи с GitHub", 0);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function fail(res: Response): Promise<never> {
+  if (res.status === 401) throw new GhError("Токен недействителен или истёк", 401);
+  if (res.status === 403 || res.status === 429) throw new GhError("Доступ запрещён или превышен лимит запросов GitHub", res.status);
+  if (res.status === 404) throw new GhError("Репозиторий или файл не найден. Проверьте имя репозитория и права токена", 404);
+  throw new GhError(`Ошибка GitHub (${res.status})`, res.status);
+}
+
+// ---- состояние файла в облаке ----
+let lastSha: string | null = null;
+let lastEtag: string | null = null;
+export function resetMeta() {
+  lastSha = null;
+  lastEtag = null;
+}
+export function getEtag() {
+  return lastEtag;
+}
+
+export type Fetched = { notModified: true } | { notModified: false; data: RemoteData | null };
+
+export async function fetchRemote(cfg: GhConfig, useEtag: boolean): Promise<Fetched> {
+  const url = `/repos/${cfg.repo}/contents/${encodeURI(cfg.path)}`;
+  const res = await call(cfg, url, {}, useEtag && lastEtag ? { "If-None-Match": lastEtag } : {});
+  if (res.status === 304) return { notModified: true };
+  if (res.status === 404) {
+    lastSha = null;
+    lastEtag = null;
+    return { notModified: false, data: null };
+  }
+  if (!res.ok) return fail(res);
+  const j = await res.json();
+  let text: string;
+  if (typeof j.content === "string" && j.content.length > 0 && j.encoding === "base64") {
+    text = b64decode(j.content);
+  } else {
+    const blob = await call(cfg, `/repos/${cfg.repo}/git/blobs/${j.sha}`);
+    if (!blob.ok) return fail(blob);
+    text = b64decode((await blob.json()).content);
+  }
+  lastSha = j.sha;
+  lastEtag = res.headers.get("ETag");
+  return { notModified: false, data: JSON.parse(text) as RemoteData };
+}
+
+function mergeById<T extends { id: number }>(remote: T[], local: T[]) {
+  const map = new Map(remote.map(item => [item.id, item]));
+  local.forEach(item => map.set(item.id, item));
+  return [...map.values()];
+}
+function mergePayload(remote: RemoteData, local: Payload): Payload {
+  return {
+    clients: mergeById(remote.clients || [], local.clients),
+    appointments: mergeById(remote.appointments || [], local.appointments),
+    studioSettings: local.studioSettings ?? remote.studioSettings ?? null,
+    neonColor: local.neonColor || remote.neonColor,
+  };
+}
+
+export async function pushRemote(cfg: GhConfig, payload: Payload): Promise<RemoteData> {
+  let current = payload;
+  if (lastSha === null) {
+    const r = await fetchRemote(cfg, false);
+    if (!r.notModified && r.data) current = mergePayload(r.data, current);
+  }
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const body: RemoteData = { ...current, updatedAt: new Date().toISOString() };
+    const res = await call(cfg, `/repos/${cfg.repo}/contents/${encodeURI(cfg.path)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: "Синхронизация данных",
+        content: b64encode(JSON.stringify(body)),
+        ...(lastSha ? { sha: lastSha } : {}),
+      }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      lastSha = j.content?.sha ?? null;
+      lastEtag = null;
+      return body;
+    }
+    if (res.status === 409 || res.status === 422) {
+      // файл изменился на другом устройстве: забираем свежую версию и объединяем
+      const r = await fetchRemote(cfg, false);
+      if (!r.notModified && r.data) current = mergePayload(r.data, current);
+      continue;
+    }
+    await fail(res);
+  }
+  throw new GhError("Не удалось сохранить: данные одновременно меняются на другом устройстве", 409);
+}
+
+export async function checkRepo(cfg: GhConfig) {
+  const res = await call(cfg, `/repos/${cfg.repo}`);
+  if (!res.ok) return fail(res);
+  const j = await res.json();
+  if (!j.private) throw new GhError("Репозиторий с данными должен быть приватным, в нём хранятся данные клиентов", 0);
+  if (j.permissions && !j.permissions.push) throw new GhError("У токена нет права записи в этот репозиторий (нужно Contents: Read and write)", 403);
+}

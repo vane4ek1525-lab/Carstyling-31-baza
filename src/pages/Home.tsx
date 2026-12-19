@@ -1,0 +1,424 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { trpc, useOnline, connectGithub, disconnectGithub, getRepoName } from "@/lib/trpc";
+import { applyNeon } from "@/lib/color";
+
+const LOGO = import.meta.env.BASE_URL + "brand/logo.png";
+import { Search, Plus, CarFront, Users, ClipboardList, Settings, MoreHorizontal, Phone, CalendarDays, ChevronRight, X, Trash2, Sparkles, LayoutDashboard, Pencil, CalendarRange, TrendingUp, BarChart3 } from "lucide-react";
+
+type WorkStatus = "Запланировано" | "В работе" | "Выполнено" | "Отменено";
+type ServiceCategory = { name: string; items: string[] };
+type Work = { id: number; date: string; time?: string; status?: WorkStatus; services: { name: string; category: string; price: number; cost?: number }[]; note: string };
+type Car = { id: number; plate: string; brand: string; model: string; photo?: string; works: Work[] };
+type Client = { id: number; name: string; phone: string; cars: Car[] };
+type AppointmentStatus = "Запланирована" | "Подтверждена" | "Завершена" | "Отменена";
+type Appointment = { id: number; date: string; time: string; clientId: number; carId: number; service: string; category?: string; price?: number; note: string; status: AppointmentStatus; workId?: number };
+
+type Modal = "client" | "editClient" | "clientDetail" | "car" | "editCar" | "work" | "appointment" | null;
+type WorkRecord = { client: Client; car: Car; work: Work };
+
+const statuses: WorkStatus[] = ["Запланировано", "В работе", "Выполнено", "Отменено"];
+const serviceCategories: ServiceCategory[] = [
+  { name: "Оклейка броне плёнкой", items: ["Капот","Крыша ЧГ","крыша полоса","Пер. крылья","П бампер","Фары","Птф","Ст ср","Ст з","Стп","ДВ П","ДВ З","КР ЗАД","ВЗБ","ПОРОГИ","ПОРОЖКИ ВНУТРИ","СТОП СИГНАЛЫ","ЗЕРКАЛА","СТЫК БАМПЕР КРЫЛО","Кр багажника","Свой вариант"] },
+  { name: "Шумовиброизоляция", items: ["Двери","Пол","Крыша","Арки улица","Арки внутри","Кр багажника","Зад крылья","Капот","Подкрылки","Свой вариант"] },
+  { name: "Фары", items: ["Полировка фар","Полировка + броня","Полировка + тонер","Броня фар","Тонер фар","Тонер стопов","Свой вариант"] },
+  { name: "Электро", items: ["Уст. контурной подсветки салона","Уст. Магнитолы","Уст. Птф","Уст. Доводчиков дверей","Уст. Электро привода кр багажника","Пересвет приборки","Уст. БиЛед","Свой вариант"] },
+  { name: "Доп услуги", items: ["Полировка автомобиля","Керамика","Антидождь","Подкрас сколов","Пайка пластиковых элементов","Оклейка винилом пластик салона","Антихром","Свой вариант"] },
+];
+const DEMO_CLIENT_IDS = new Set([1, 2, 3, 4]);
+const DEMO_CLIENT_NAMES = new Set(["Александр Ковалёв", "Мария Белова", "Дмитрий Орлов", "Илья Мартынов"]);
+function isDemoClient(client: Client) { return DEMO_CLIENT_IDS.has(client.id) && DEMO_CLIENT_NAMES.has(client.name); }
+function withoutDemoClients(clients: Client[]) { return clients.filter(client => !isDemoClient(client)); }
+const seed: Client[] = [];
+type StudioSettings = { phone: string; city: string };
+const defaultStudioSettings: StudioSettings = { phone: "+7 (4722) 00-31-31", city: "Белгород" };
+
+const carBrandSlugs: Record<string, string> = {
+  "audi": "audi", "ауди": "audi", "bmw": "bmw", "бмв": "bmw", "мерседес": "mercedes", "mercedes": "mercedesbenz", "mercedes-benz": "mercedesbenz", "мб": "mercedesbenz",
+  "volkswagen": "volkswagen", "фольксваген": "volkswagen", "toyota": "toyota", "тойота": "toyota", "lexus": "lexus", "лексус": "lexus", "porsche": "porsche", "порше": "porsche",
+  "skoda": "skoda", "шкода": "skoda", "kia": "kia", "киа": "kia", "hyundai": "hyundai", "хендай": "hyundai", "ford": "ford", "форд": "ford", "chevrolet": "chevrolet", "шевроле": "chevrolet",
+  "honda": "honda", "хонда": "honda", "nissan": "nissan", "ниссан": "nissan", "mazda": "mazda", "мазда": "mazda", "mitsubishi": "mitsubishi", "митсубиси": "mitsubishi", "subaru": "subaru", "субару": "subaru",
+  "volvo": "volvo", "вольво": "volvo", "jaguar": "jaguar", "ягуар": "jaguar", "land rover": "landrover", "landrover": "landrover", "tesla": "tesla", "тесла": "tesla", "infiniti": "infiniti", "инфинити": "infiniti",
+  "renault": "renault", "рено": "renault", "peugeot": "peugeot", "пежо": "peugeot", "citroen": "citroen", "ситроен": "citroen", "lada": "lada", "лада": "lada", "ваз": "lada", "geely": "geely", "джили": "geely",
+  "chery": "chery", "чери": "chery", "haval": "haval", "хавал": "haval", "exeed": "exeed", "эксид": "exeed", "omoda": "omoda", "омода": "omoda", "jetour": "jetour", "джетур": "jetour", "changan": "changan", "чанган": "changan", "zeekr": "zeekr", "зикр": "zeekr"
+};
+
+function carBrandSlug(brand: string) {
+  const normalized = brand.trim().toLowerCase().replace(/ё/g, "е");
+  return carBrandSlugs[normalized] || normalized.replace(/[^a-z0-9]+/g, "");
+}
+
+function VehicleBrandLogo({ brand, photo, className = "" }: { brand?: string; photo?: string; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (photo) return <img className={`${className} vehicle-photo-avatar`} src={photo} alt={`Фото автомобиля ${brand || "клиента"}`} />;
+  const slug = brand ? carBrandSlug(brand) : "";
+  if (!slug || failed) return <CarFront className={className} aria-label={brand ? `Автомобиль ${brand}` : "Автомобиль"} />;
+  return <img className={className} src={`https://cdn.simpleicons.org/${slug}`} alt={`Логотип ${brand}`} onError={() => setFailed(true)} loading="lazy" />;
+}
+
+type PendingSync = { clients: Client[]; appointments: Appointment[]; studioSettings: StudioSettings | null; neonColor: string; baseVersion: string | null };
+const PENDING_SYNC_KEY = "carstyling31-pending-sync";
+function cloudDataFingerprint(data: { clients: unknown; appointments: unknown; studioSettings?: unknown; neonColor?: unknown }) {
+  return JSON.stringify({ clients: data.clients, appointments: data.appointments, studioSettings: data.studioSettings || null, neonColor: data.neonColor || "#69f4ed" });
+}
+function readPendingSync(): PendingSync | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || "null");
+    return value && Array.isArray(value.clients) && Array.isArray(value.appointments) ? { ...value, studioSettings: value.studioSettings || null } : null;
+  } catch { return null; }
+}
+function samePendingData(a: PendingSync, b: PendingSync) {
+  return JSON.stringify(a.clients) === JSON.stringify(b.clients) && JSON.stringify(a.appointments) === JSON.stringify(b.appointments) && JSON.stringify(a.studioSettings) === JSON.stringify(b.studioSettings) && a.neonColor === b.neonColor;
+}
+function mergeById<T extends { id: number }>(remote: T[], local: T[]) {
+  const values = new Map(remote.map(item => [item.id, item]));
+  local.forEach(item => values.set(item.id, item));
+  return [...values.values()];
+}
+
+function money(value: number) { return new Intl.NumberFormat("ru-RU").format(value) + " ₽"; }
+function workTotal(work: Work) { return work.status === "Отменено" ? 0 : work.services.reduce((sum, service) => sum + service.price, 0); }
+function workExpenses(work: Work) { return work.status === "Отменено" ? 0 : work.services.reduce((sum, service) => sum + (service.cost || 0), 0); }
+function workProfit(work: Work) { return workTotal(work) - workExpenses(work); }
+function clientExpenses(client: Client) { return client.cars.reduce((sum, car) => sum + car.works.reduce((inner, work) => inner + workExpenses(work), 0), 0); }
+function carTotal(car: Car) { return car.works.reduce((sum, work) => sum + workTotal(work), 0); }
+function clientTotal(client: Client) { return client.cars.reduce((sum, car) => sum + carTotal(car), 0); }
+function todayISO() { return new Date().toISOString().slice(0, 10); }
+function formatWorkDate(value: string) { if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(`${value}T12:00:00`).toLocaleDateString("ru-RU", { day: "2-digit", month: "long", year: "numeric" }); return value; }
+function appointmentDateParts(value: string) { if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return { day: "—", month: value }; const date = new Date(`${value}T12:00:00`); return { day: date.toLocaleDateString("ru-RU", { day: "2-digit" }), month: date.toLocaleDateString("ru-RU", { month: "short" }).replace(".", "") }; }
+const russianMonths: Record<string, string> = { января: "01", февраля: "02", марта: "03", апреля: "04", мая: "05", июня: "06", июля: "07", августа: "08", сентября: "09", октября: "10", ноября: "11", декабря: "12" };
+function workMonthKey(value: string) { if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value.slice(0, 7); const match = value.toLowerCase().match(/\d{1,2}\s+([а-яё]+)\s+(\d{4})/); return match ? `${match[2]}-${russianMonths[match[1]] || "01"}` : ""; }
+function compressCarPhoto(file: File): Promise<string> { return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => { const image = new Image(); image.onload = () => { const scale = Math.min(1, 640 / image.width, 420 / image.height); const canvas = document.createElement("canvas"); canvas.width = Math.max(1, Math.round(image.width * scale)); canvas.height = Math.max(1, Math.round(image.height * scale)); canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height); resolve(canvas.toDataURL("image/jpeg", 0.74)); }; image.onerror = reject; image.src = String(reader.result); }; reader.onerror = reject; reader.readAsDataURL(file); }); }
+
+export default function Home() {
+  const [clients, setClients] = useState<Client[]>(() => { try { const pending = readPendingSync(); const cached = JSON.parse(localStorage.getItem("carstyling31-clients") || "null"); return withoutDemoClients(pending?.clients || (Array.isArray(cached) ? cached : seed)); } catch { return seed; } });
+  const [appointments, setAppointments] = useState<Appointment[]>(() => { try { const pending = readPendingSync(); return pending?.appointments || JSON.parse(localStorage.getItem("carstyling31-appointments") || "[]"); } catch { return []; } });
+  const [studioSettings, setStudioSettings] = useState<StudioSettings>(() => { try { const pending = readPendingSync(); const cached = JSON.parse(localStorage.getItem("carstyling31-studio") || "null"); return pending?.studioSettings || (cached && typeof cached.phone === "string" && typeof cached.city === "string" ? cached : defaultStudioSettings); } catch { return defaultStudioSettings; } });
+  const [activeNav, setActiveNav] = useState("overview");
+  const [selectedClientId, setSelectedClientId] = useState(1);
+  const [selectedCarId, setSelectedCarId] = useState(11);
+  const [query, setQuery] = useState("");
+  const [modal, setModal] = useState<Modal>(null);
+  const [financeOpen, setFinanceOpen] = useState(false);
+  const [financeMonth, setFinanceMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [serviceCategory, setServiceCategory] = useState(0);
+  const [workPrices, setWorkPrices] = useState<Record<string, string>>({});
+  const [workCosts, setWorkCosts] = useState<Record<string, string>>({});
+  const [customServiceNames, setCustomServiceNames] = useState<Record<string, string>>({});
+  const [carPhoto, setCarPhoto] = useState("");
+  const [editingClientId, setEditingClientId] = useState<number | null>(null);
+  const [editingCarId, setEditingCarId] = useState<number | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState(new Date(2026, 11, 1));
+  const [calendarDateDetails, setCalendarDateDetails] = useState<string | null>(null);
+  const [neonColor, setNeonColor] = useState(() => readPendingSync()?.neonColor || localStorage.getItem("carstyling31-neon-color") || "#69f4ed");
+  const [workFilter, setWorkFilter] = useState<"Все" | WorkStatus>("Все");
+  const [workClientId, setWorkClientId] = useState(1);
+  const [workCarId, setWorkCarId] = useState(11);
+  const [workNewClient, setWorkNewClient] = useState(false);
+  const [appointmentClientId, setAppointmentClientId] = useState(1);
+  const [appointmentCarId, setAppointmentCarId] = useState(11);
+  const [appointmentNewClient, setAppointmentNewClient] = useState(false);
+  const [appointmentService, setAppointmentService] = useState("");
+  const [appointmentCustomService, setAppointmentCustomService] = useState("");
+  const [appointmentPrice, setAppointmentPrice] = useState("");
+  const [appointmentServicePrices, setAppointmentServicePrices] = useState<Record<string, string>>({});
+  const [appointmentServiceCosts, setAppointmentServiceCosts] = useState<Record<string, string>>({});
+  const [appointmentCustomServiceNames, setAppointmentCustomServiceNames] = useState<Record<string, string>>({});
+  const [syncStatus, setSyncStatus] = useState<"idle" | "saving" | "error">("idle");
+  const [syncError, setSyncError] = useState("");
+  const online = useOnline();
+  const authQuery = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
+  const cloudData = trpc.crm.getData.useQuery(undefined, { enabled: Boolean(authQuery.data), retry: false, refetchInterval: 3000, refetchIntervalInBackground: true, refetchOnWindowFocus: true, refetchOnReconnect: true, staleTime: 0 });
+  const saveCloudData = trpc.crm.saveData.useMutation();
+  const appliedCloudVersion = useRef<string | null>(null);
+  const appliedCloudFingerprint = useRef<string | null>(null);
+  const clientsRef = useRef(clients);
+  const appointmentsRef = useRef(appointments);
+  const pendingSyncRef = useRef<PendingSync | null>(readPendingSync());
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const studioSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const enqueueCloudSave = (payload: Omit<PendingSync, "baseVersion">) => {
+    const pending: PendingSync = { ...payload, baseVersion: appliedCloudVersion.current === "migration-pending" ? null : appliedCloudVersion.current };
+    pendingSyncRef.current = pending;
+    localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(pending));
+    setSyncStatus("saving");
+    setSyncError("");
+    saveQueueRef.current = saveQueueRef.current.catch(() => undefined).then(async () => {
+      await saveCloudData.mutateAsync({ ...payload, studioSettings: payload.studioSettings || defaultStudioSettings });
+      const current = readPendingSync();
+      if (current && samePendingData(current, pending)) {
+        pendingSyncRef.current = null;
+        localStorage.removeItem(PENDING_SYNC_KEY);
+      }
+      setSyncStatus(readPendingSync() ? "saving" : "idle");
+      setSyncError("");
+      await cloudData.refetch();
+      }).catch(error => {
+        setSyncStatus("error");
+        setSyncError(error instanceof Error ? error.message : "Не удалось сохранить данные в облако");
+      });
+  };
+  useEffect(() => {
+    if (!syncError || !pendingSyncRef.current) return;
+    const retry = window.setInterval(() => {
+      const pending = readPendingSync();
+      if (pending) enqueueCloudSave(pending);
+    }, 5000);
+    return () => window.clearInterval(retry);
+  }, [syncError]);
+  const saveStudioSettings = (next: StudioSettings, immediate = false, nextNeonColor = neonColor) => {
+    setStudioSettings(next);
+    localStorage.setItem("carstyling31-studio", JSON.stringify(next));
+    if (studioSaveTimerRef.current) clearTimeout(studioSaveTimerRef.current);
+    const persistSettings = () => { if (authQuery.data && appliedCloudVersion.current) enqueueCloudSave({ clients: clientsRef.current, appointments: appointmentsRef.current, studioSettings: next, neonColor: nextNeonColor }); };
+    if (immediate) persistSettings();
+    else studioSaveTimerRef.current = setTimeout(persistSettings, 650);
+  };
+  useEffect(() => () => { if (studioSaveTimerRef.current) clearTimeout(studioSaveTimerRef.current); }, []);
+  const selectedClient = clients.find(c => c.id === selectedClientId) || clients[0];
+  const selectedCar = selectedClient?.cars.find(c => c.id === selectedCarId) || selectedClient?.cars[0];
+  const filteredClients = useMemo(() => clients.filter(c => `${c.name} ${c.phone} ${c.cars.map(car => `${car.plate} ${car.brand} ${car.model}`).join(" ")}`.toLowerCase().includes(query.toLowerCase())), [clients, query]);
+  const allWorks = useMemo<WorkRecord[]>(() => clients.flatMap(client => client.cars.flatMap(car => car.works.map(work => ({ client, car, work })))), [clients]);
+  const visibleWorks = workFilter === "Все" ? allWorks : allWorks.filter(item => (item.work.status || "Выполнено") === workFilter);
+  const totalWorks = allWorks.length;
+  const totalRevenue = allWorks.reduce((sum, item) => sum + workTotal(item.work), 0);
+  const totalExpenses = allWorks.reduce((sum, item) => sum + workExpenses(item.work), 0);
+  const totalProfit = totalRevenue - totalExpenses;
+  const persist = (next: Client[]) => { clientsRef.current = next; setClients(next); localStorage.setItem("carstyling31-clients", JSON.stringify(next)); if (authQuery.data && appliedCloudVersion.current) enqueueCloudSave({ clients: next, appointments: appointmentsRef.current, studioSettings, neonColor }); };
+  const persistAppointments = (next: Appointment[]) => { appointmentsRef.current = next; setAppointments(next); localStorage.setItem("carstyling31-appointments", JSON.stringify(next)); if (authQuery.data && appliedCloudVersion.current) enqueueCloudSave({ clients: clientsRef.current, appointments: next, studioSettings, neonColor }); };
+  useEffect(() => { applyNeon(neonColor); }, [neonColor]);
+  useEffect(() => {
+    if (!authQuery.data || !cloudData.isSuccess || appliedCloudVersion.current !== null) return;
+    if (cloudData.data) {
+      const rawRemoteClients = cloudData.data.clients as Client[];
+      const removedClientIds = new Set(rawRemoteClients.filter(isDemoClient).map(client => client.id));
+      const removedCarIds = new Set(rawRemoteClients.filter(isDemoClient).flatMap(client => client.cars.map(car => car.id)));
+      const cleanRemoteClients = withoutDemoClients(rawRemoteClients);
+      const rawRemoteAppointments = cloudData.data.appointments as Appointment[];
+      const cleanRemoteAppointments = rawRemoteAppointments.filter(appointment => !removedClientIds.has(appointment.clientId) && !removedCarIds.has(appointment.carId));
+      const version = String(cloudData.data.updatedAt);
+      const fingerprint = cloudDataFingerprint(cloudData.data);
+      const pending = pendingSyncRef.current || readPendingSync();
+      // If a local snapshot is still in the queue, it represents changes that must not be lost.
+      const pendingMatchesRemote = Boolean(pending && pending.baseVersion === version);
+      const remoteClients = pendingMatchesRemote ? withoutDemoClients(pending!.clients) : pending ? withoutDemoClients(mergeById(cleanRemoteClients, pending.clients)) : cleanRemoteClients;
+      const remoteAppointments = pendingMatchesRemote ? pending!.appointments : pending ? mergeById(cleanRemoteAppointments, pending.appointments) : cleanRemoteAppointments;
+      const remoteStudioSettings = pending?.studioSettings || (cloudData.data.studioSettings as StudioSettings | null) || defaultStudioSettings;
+      const remoteNeonColor = pending?.neonColor || cloudData.data.neonColor || "#69f4ed";
+      appliedCloudVersion.current = version;
+      appliedCloudFingerprint.current = fingerprint;
+      clientsRef.current = remoteClients;
+      appointmentsRef.current = remoteAppointments;
+      setClients(remoteClients);
+      setAppointments(remoteAppointments);
+      setStudioSettings(remoteStudioSettings);
+      setNeonColor(remoteNeonColor);
+      localStorage.setItem("carstyling31-clients", JSON.stringify(remoteClients));
+      localStorage.setItem("carstyling31-appointments", JSON.stringify(remoteAppointments));
+      localStorage.setItem("carstyling31-studio", JSON.stringify(remoteStudioSettings));
+      localStorage.setItem("carstyling31-neon-color", remoteNeonColor);
+      if (rawRemoteClients.length !== remoteClients.length || remoteAppointments.length !== (cloudData.data.appointments as Appointment[]).length) {
+        enqueueCloudSave({ clients: remoteClients, appointments: remoteAppointments, studioSettings: remoteStudioSettings, neonColor: remoteNeonColor });
+      } else if (pending) {
+        enqueueCloudSave({ clients: remoteClients, appointments: remoteAppointments, studioSettings: remoteStudioSettings, neonColor: remoteNeonColor });
+      }
+    } else {
+      appliedCloudVersion.current = "migration-pending";
+      const pending = pendingSyncRef.current || readPendingSync();
+      enqueueCloudSave({ clients: pending?.clients || clients, appointments: pending?.appointments || appointments, studioSettings: pending?.studioSettings || studioSettings, neonColor: pending?.neonColor || neonColor });
+    }
+  }, [authQuery.data, cloudData.data, cloudData.isSuccess]);
+  useEffect(() => {
+    if (!authQuery.data || !cloudData.isSuccess || !cloudData.data || appliedCloudVersion.current === null) return;
+    const version = String(cloudData.data.updatedAt);
+    const fingerprint = cloudDataFingerprint(cloudData.data);
+    if (version === appliedCloudVersion.current && fingerprint === appliedCloudFingerprint.current) return;
+    appliedCloudVersion.current = version;
+    appliedCloudFingerprint.current = fingerprint;
+    const rawRemoteClients = cloudData.data.clients as Client[];
+    const cleanRemoteClients = withoutDemoClients(rawRemoteClients);
+    const removedClientIds = new Set(rawRemoteClients.filter(isDemoClient).map(client => client.id));
+    const removedCarIds = new Set(rawRemoteClients.filter(isDemoClient).flatMap(client => client.cars.map(car => car.id)));
+    const rawRemoteAppointments = cloudData.data.appointments as Appointment[];
+    const cleanRemoteAppointments = rawRemoteAppointments.filter(appointment => !removedClientIds.has(appointment.clientId) && !removedCarIds.has(appointment.carId));
+    const pending = pendingSyncRef.current || readPendingSync();
+    const pendingMatchesRemote = Boolean(pending && pending.baseVersion === version);
+    const remoteClients = pendingMatchesRemote ? withoutDemoClients(pending!.clients) : pending ? withoutDemoClients(mergeById(cleanRemoteClients, pending.clients)) : cleanRemoteClients;
+    const remoteAppointments = pendingMatchesRemote ? pending!.appointments : pending ? mergeById(cleanRemoteAppointments, pending.appointments) : cleanRemoteAppointments;
+    const remoteStudioSettings = pending?.studioSettings || (cloudData.data.studioSettings as StudioSettings | null) || defaultStudioSettings;
+    const remoteNeonColor = pending?.neonColor || cloudData.data.neonColor || "#69f4ed";
+    clientsRef.current = remoteClients;
+    appointmentsRef.current = remoteAppointments;
+    setClients(remoteClients);
+    setAppointments(remoteAppointments);
+    setStudioSettings(remoteStudioSettings);
+    setNeonColor(remoteNeonColor);
+    localStorage.setItem("carstyling31-clients", JSON.stringify(remoteClients));
+    localStorage.setItem("carstyling31-appointments", JSON.stringify(remoteAppointments));
+    localStorage.setItem("carstyling31-studio", JSON.stringify(remoteStudioSettings));
+    localStorage.setItem("carstyling31-neon-color", remoteNeonColor);
+    if (rawRemoteClients.length !== remoteClients.length || rawRemoteAppointments.length !== remoteAppointments.length || pending) {
+      enqueueCloudSave({ clients: remoteClients, appointments: remoteAppointments, studioSettings: remoteStudioSettings, neonColor: remoteNeonColor });
+    }
+  }, [cloudData.data, authQuery.data, cloudData.isSuccess]);
+  useEffect(() => {
+    if (!financeOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setFinanceOpen(false); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [financeOpen]);
+  useEffect(() => {
+    if (!authQuery.data || !cloudData.isSuccess || appliedCloudVersion.current === null) return;
+    const linkedWorkIds = new Set(appointments.map(item => item.workId).filter(Boolean));
+    const legacyAppointments: Appointment[] = allWorks.flatMap(({ client, car, work }) => {
+      if (!work.time || !/^\d{4}-\d{2}-\d{2}$/.test(work.date) || linkedWorkIds.has(work.id)) return [];
+      return [{ id: work.id + 1000000000, workId: work.id, date: work.date, time: work.time, clientId: client.id, carId: car.id, service: work.services.map(service => service.name).join(", "), category: work.services.map(service => service.category).join(", "), price: work.services.reduce((sum, service) => sum + service.price, 0), note: work.note, status: "Запланирована" }];
+    });
+    if (legacyAppointments.length) persistAppointments([...appointments, ...legacyAppointments]);
+  }, [authQuery.data, cloudData.isSuccess, cloudData.data]);
+  const exportDatabaseCsv = () => {
+    const headers = ["Клиент", "Телефон", "Автомобиль", "Марка", "Модель", "Госномер", "ID работы", "Дата", "Время", "Статус", "Категория", "Услуга", "Цена услуги", "Расходы услуги", "Учитывается в тратах", "Итого работы", "Расходы работы", "Чистая прибыль", "Итого автомобиль", "Итого клиент", "Комментарий"];
+    const rows = clients.flatMap(client => client.cars.flatMap(car => { if (!car.works.length) return [[client.name, client.phone, `${car.brand} ${car.model}`, car.brand, car.model, car.plate, "", "", "", "", "", "", "", "", 0, 0, "Да", 0, 0, 0, carTotal(car), clientTotal(client), ""]]; return car.works.flatMap(work => work.services.map(service => [client.name, client.phone, `${car.brand} ${car.model}`, car.brand, car.model, car.plate, work.id, work.date, work.time || "", work.status || "Выполнено", service.category, service.name, service.price, service.cost || 0, work.status === "Отменено" ? "Нет" : "Да", workTotal(work), workExpenses(work), workProfit(work), carTotal(car), clientTotal(client), work.note])); }));
+    const escapeCell = (value: unknown) => { const text = String(value ?? ""); return /[;"\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text; };
+    const csv = "\uFEFF" + [headers, ...rows].map(row => row.map(escapeCell).join(";")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `carstyling31-base-${new Date().toISOString().slice(0, 10)}.csv`; link.click(); URL.revokeObjectURL(url);
+  };
+  const goTo = (section: string) => { setActiveNav(section); setQuery(""); setModal(null); setFinanceOpen(false); setCalendarDateDetails(null); };
+  const openWork = () => { setWorkPrices({}); setWorkCosts({}); setCustomServiceNames({}); setWorkClientId(selectedClient?.id || clients[0]?.id || 0); setWorkCarId(selectedCar?.id || selectedClient?.cars[0]?.id || clients[0]?.cars[0]?.id || 0); setWorkNewClient(false); setModal("work"); };
+  const openAppointment = () => { setAppointmentClientId(selectedClient?.id || clients[0]?.id || 0); setAppointmentCarId(selectedClient?.cars[0]?.id || clients[0]?.cars[0]?.id || 0); setAppointmentNewClient(false); setAppointmentService(""); setAppointmentCustomService(""); setAppointmentPrice(""); setAppointmentServicePrices({}); setAppointmentServiceCosts({}); setAppointmentCustomServiceNames({}); setServiceCategory(0); setModal("appointment"); };
+  const openCar = () => { setCarPhoto(""); setEditingCarId(null); setModal("car"); };
+  const openEditCar = (car: Car) => { setEditingCarId(car.id); setCarPhoto(car.photo || ""); setModal("editCar"); };
+  const openEditClient = (client: Client) => { setEditingClientId(client.id); setModal("editClient"); };
+  const openClientDetail = (client: Client, carId?: number) => { setSelectedClientId(client.id); setSelectedCarId(carId || client.cars[0]?.id || 0); setModal("clientDetail"); };
+
+  const addClient = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const f = new FormData(e.currentTarget); const client: Client = { id: Date.now(), name: String(f.get("name") || "Новый клиент"), phone: String(f.get("phone") || ""), cars: [] }; persist([client, ...clients]); setSelectedClientId(client.id); setModal("car"); };
+  const editClient = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const f = new FormData(e.currentTarget); persist(clients.map(c => c.id === editingClientId ? { ...c, name: String(f.get("name") || c.name), phone: String(f.get("phone") || c.phone) } : c)); setModal("clientDetail"); };
+  const addOrEditCar = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const f = new FormData(e.currentTarget); const data = { plate: String(f.get("plate") || ""), brand: String(f.get("brand") || ""), model: String(f.get("model") || ""), photo: carPhoto || undefined }; const newCarId = Date.now(); const next = editingCarId ? clients.map(c => c.id === selectedClient.id ? { ...c, cars: c.cars.map(car => car.id === editingCarId ? { ...car, ...data } : car) } : c) : clients.map(c => c.id === selectedClient.id ? { ...c, cars: [...c.cars, { id: newCarId, ...data, works: [] }] } : c); persist(next); const car = editingCarId ? { id: editingCarId, ...data } : { id: newCarId, ...data }; setSelectedCarId(car.id); setModal("clientDetail"); };
+  const deleteClient = (id = selectedClient?.id) => { if (!id) return; const next = clients.filter(c => c.id !== id); persist(next); const fallback = next[0]; if (fallback) { setSelectedClientId(fallback.id); setSelectedCarId(fallback.cars[0]?.id || 0); } setModal(null); };
+  const deleteCar = (carId = selectedCar?.id) => { if (!selectedClient || !carId) return; const next = clients.map(c => c.id === selectedClient.id ? { ...c, cars: c.cars.filter(car => car.id !== carId) } : c); persist(next); setSelectedCarId(next.find(c => c.id === selectedClient.id)?.cars[0]?.id || 0); };
+  const addWork = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const f = new FormData(e.currentTarget); const selected = Object.entries(workPrices).map(([key, value]) => { const [category, ...parts] = key.split("::"); const base = parts.join("::"); return { name: base === "Свой вариант" ? (customServiceNames[category] || base) : base, category, price: Number(String(value).replace(/[^0-9]/g, "") || 0), cost: Number(String(workCosts[key] || "").replace(/[^0-9]/g, "") || 0) }; }).filter(s => s.price > 0); if (!selected.length) return; let nextClients = clients; let clientId = Number(f.get("workClientId")); let carId = Number(f.get("workCarId")); if (workNewClient) { clientId = Date.now(); carId = clientId + 1; const newClient: Client = { id: clientId, name: String(f.get("newWorkName") || "Новый клиент"), phone: String(f.get("newWorkPhone") || ""), cars: [{ id: carId, plate: String(f.get("newWorkPlate") || ""), brand: String(f.get("newWorkBrand") || ""), model: String(f.get("newWorkModel") || ""), works: [] }] }; nextClients = [newClient, ...clients]; } const work: Work = { id: Date.now() + 2, date: String(f.get("workDate") || todayISO()), time: String(f.get("workTime") || "12:00"), status: String(f.get("status") || "Запланировано") as WorkStatus, services: selected, note: String(f.get("note") || "") }; const updated = nextClients.map(c => c.id === clientId ? { ...c, cars: c.cars.map(car => car.id === carId ? { ...car, works: [work, ...car.works] } : car) } : c); const calendarItem: Appointment = { id: Date.now() + 3, workId: work.id, date: work.date, time: work.time || "12:00", clientId, carId, service: work.services.map(service => service.name).join(", "), category: work.services.map(service => service.category).join(", "), price: work.services.reduce((sum, service) => sum + service.price, 0), note: work.note, status: "Запланирована" }; persist(updated); persistAppointments([...appointments.filter(item => item.workId !== work.id), calendarItem]); setSelectedClientId(clientId); setSelectedCarId(carId); setModal("clientDetail"); };
+  const syncAppointmentStatus = (workId: number, status: WorkStatus, currentAppointments = appointments) => { const appointmentStatus = status === "Выполнено" ? "Завершена" : status === "Отменено" ? "Отменена" : "Запланирована"; persistAppointments(currentAppointments.map(item => item.workId === workId ? { ...item, status: appointmentStatus } : item)); };
+  const updateWorkStatus = (workId: number, status: WorkStatus) => { if (!selectedClient || !selectedCar) return; const next = clients.map(c => c.id === selectedClient.id ? { ...c, cars: c.cars.map(car => car.id === selectedCar.id ? { ...car, works: car.works.map(w => w.id === workId ? { ...w, status } : w) } : car) } : c); persist(next); syncAppointmentStatus(workId, status); };
+  const updateAnyWorkStatus = (workId: number, status: WorkStatus) => { persist(clients.map(c => ({ ...c, cars: c.cars.map(car => ({ ...car, works: car.works.map(w => w.id === workId ? { ...w, status } : w) })) }))); syncAppointmentStatus(workId, status); };
+  const updateAppointmentStatus = (appointmentId: number, status: AppointmentStatus) => {
+    const nextAppointments = appointments.map(item => item.id === appointmentId ? { ...item, status } : item);
+    persistAppointments(nextAppointments);
+    const appointment = appointments.find(item => item.id === appointmentId);
+    if (appointment?.workId) {
+      const workStatus: WorkStatus = status === "Завершена" ? "Выполнено" : status === "Отменена" ? "Отменено" : status === "Подтверждена" ? "В работе" : "Запланировано";
+      persist(clients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(work => work.id === appointment.workId ? { ...work, status: workStatus } : work) })) })));
+    }
+  };
+  const deleteWork = (workId: number) => { if (!selectedClient || !selectedCar) return; persist(clients.map(c => c.id === selectedClient.id ? { ...c, cars: c.cars.map(car => car.id === selectedCar.id ? { ...car, works: car.works.filter(w => w.id !== workId) } : car) } : c)); persistAppointments(appointments.filter(item => item.workId !== workId)); };
+  const addAppointment = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const f = new FormData(e.currentTarget); let nextClients = clients; let clientId = Number(f.get("clientId")); let carId = Number(f.get("carId")); if (appointmentNewClient) { const clientIdNew = Date.now(); const carIdNew = clientIdNew + 1; const newCar: Car = { id: carIdNew, plate: String(f.get("newPlate") || ""), brand: String(f.get("newBrand") || ""), model: String(f.get("newModel") || ""), works: [] }; const newClient: Client = { id: clientIdNew, name: String(f.get("newName") || "Новый клиент"), phone: String(f.get("newPhone") || ""), cars: [newCar] }; nextClients = [newClient, ...clients]; clientId = clientIdNew; carId = carIdNew; setSelectedClientId(clientId); setSelectedCarId(carId); } const selectedAppointmentServices = Object.entries(appointmentServicePrices).map(([key, value]) => { const [category, ...parts] = key.split("::"); const item = parts.join("::"); const isCustom = item === "Свой вариант"; return { name: isCustom ? (appointmentCustomServiceNames[category] || item) : item, category, price: Number(String(value).replace(/[^0-9]/g, "")) || 0, cost: Number(String(appointmentServiceCosts[key] || "").replace(/[^0-9]/g, "") || 0) }; }).filter(service => service.name); if (!selectedAppointmentServices.length) return; const workId = Date.now() + 2; const work: Work = { id: workId, date: String(f.get("date") || todayISO()), time: String(f.get("time") || "10:00"), status: "Запланировано", services: selectedAppointmentServices, note: String(f.get("note") || "") }; const updated = nextClients.map(c => c.id === clientId ? { ...c, cars: c.cars.map(car => car.id === carId ? { ...car, works: [work, ...car.works] } : car) } : c); const item: Appointment = { id: Date.now() + 3, workId, date: work.date, time: work.time || "10:00", clientId, carId, service: work.services.map(service => service.name).join(", "), category: work.services.map(service => service.category).join(", "), price: work.services.reduce((sum, service) => sum + service.price, 0), note: work.note, status: "Запланирована" }; persist(updated); persistAppointments([...appointments, item]); setModal(null); };
+  const monthDays = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate();
+  const firstDay = (new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1).getDay() + 6) % 7;
+  const navItems = [["overview", "Обзор", LayoutDashboard], ["clients", "Клиенты", Users], ["cars", "Автомобили", CarFront], ["history", "История работ", ClipboardList], ["calendar", "Календарь", CalendarRange]] as const;
+  const statusBadge = (status?: WorkStatus) => <span className={`status-badge status-${(status || "Выполнено").replaceAll(" ", "-")}`}>{status || "Выполнено"}</span>;
+  const clientRow = (client: Client) => { const primaryCar = client.cars[0]; const vehicleName = primaryCar ? `${primaryCar.brand || "Марка не указана"}${primaryCar.model ? ` ${primaryCar.model}` : ""}` : "Автомобиль не указан"; return <button key={client.id} className={`client-row ${client.id === selectedClientId ? "selected" : ""}`} onClick={() => openClientDetail(client)}><div className="client-avatar vehicle-brand-avatar" title={primaryCar?.photo ? `Фото автомобиля: ${vehicleName}` : `Автомобиль: ${vehicleName}`}><VehicleBrandLogo brand={primaryCar?.brand} photo={primaryCar?.photo} /></div><div className="client-main"><strong>{client.name}</strong><span>{client.phone || "Телефон не указан"}</span><small className="client-vehicle">Авто: {vehicleName}</small><small>{client.cars.length} {client.cars.length === 1 ? "автомобиль" : "автомобиля"}</small><small className="client-spent">За всё время: {money(clientTotal(client))}</small></div><ChevronRight size={16} /></button>; };
+  const carCard = (client: Client, car: Car) => <div className="car-card" key={car.id} onClick={() => openClientDetail(client, car.id)}><div className="car-card-photo">{car.photo ? <img src={car.photo} alt={`${car.brand} ${car.model}`} /> : <CarFront size={30} />}</div><div className="car-card-info"><span className="eyebrow">{client.name}</span><h3>{car.brand} {car.model}</h3><span className="plate">{car.plate}</span><small>{car.works.length} записей в истории</small><small className="car-spent">Потрачено: {money(carTotal(car))}</small></div><div className="card-actions"><button className="icon-btn" onClick={e => { e.stopPropagation(); setSelectedClientId(client.id); setSelectedCarId(car.id); openEditCar(car); }} title="Редактировать автомобиль"><Pencil size={15} /></button><button className="icon-btn danger-icon" onClick={e => { e.stopPropagation(); setSelectedClientId(client.id); setSelectedCarId(car.id); deleteCar(car.id); }} title="Удалить автомобиль"><Trash2 size={15} /></button></div></div>;
+
+  if (authQuery.isLoading || (authQuery.data && cloudData.isLoading)) return <AccessLoading />;
+  if (!authQuery.data) return <AccessScreen />;
+
+  return <div className="app-shell"><aside className="sidebar"><div className="brand"><div className="brand-mark"><img src={LOGO} /></div><div><div className="brand-name">CAR<span>STYLING</span> 31</div><div className="brand-sub">ДЕТЕЙЛИНГ СТУДИЯ</div></div></div><div className="workspace"><span className="status-dot" /> Рабочий кабинет</div><nav><div className="nav-label">РАЗДЕЛЫ</div>{navItems.map(([id, label, Icon]) => <button key={id} className={`nav-item ${activeNav === id ? "active" : ""}`} onClick={() => goTo(id)}><Icon size={17} /> {label}{id === "overview" && <span className="nav-count">{clients.length}</span>}</button>)}<div className="nav-label second">СИСТЕМА</div><button className={`nav-item ${activeNav === "settings" ? "active" : ""}`} onClick={() => goTo("settings")}><Settings size={17} /> Настройки</button></nav><div className="sidebar-bottom"><div className="user-mini"><div className="avatar">И</div><div><strong>{authQuery.data.name || "Сотрудник"}</strong><small>CARSTYLING 31</small></div><MoreHorizontal size={17} /></div><div className="version">v1.0 · Белгород</div></div></aside>
+    <main className="main-content"><header className="topbar"><div><div className="eyebrow">{`РАБОЧИЙ КАБИНЕТ / ${new Date().toLocaleDateString("ru-RU", { day: "2-digit", month: "short", year: "numeric" }).replace(/\s?г\.?$/, "").replace(/\./g, "").toUpperCase()}`}</div><h1>{activeNav === "overview" ? "Обзор" : activeNav === "clients" ? "Клиенты" : activeNav === "cars" ? "Автомобили" : activeNav === "history" ? "История работ" : activeNav === "calendar" ? "Календарь записей" : "Настройки"}</h1></div><div className={`sync-indicator sync-${!online ? "error" : syncStatus}`} title={syncError || "Состояние облачной синхронизации"}><span className="sync-dot" />{!online ? "Офлайн: сохранено на устройстве" : syncStatus === "saving" ? "Сохраняем в облако…" : syncStatus === "error" ? "Ожидает синхронизации" : "Синхронизировано"}</div><button className="primary-btn" onClick={() => activeNav === "calendar" ? openAppointment() : activeNav === "cars" ? openCar() : activeNav === "clients" ? setModal("client") : setModal("client")}><Plus size={18} /> {activeNav === "calendar" ? "Новая запись" : activeNav === "cars" ? "Новый автомобиль" : "Новый клиент"}</button></header>
+      {activeNav === "overview" && <><section className="stats"><div className="stat-card"><div className="stat-icon blue"><Users size={19} /></div><div><span>Всего клиентов</span><strong>{clients.length}</strong><small>активная база</small></div></div><div className="stat-card"><div className="stat-icon cyan"><CarFront size={19} /></div><div><span>Автомобилей</span><strong>{clients.reduce((s, c) => s + c.cars.length, 0)}</strong><small>в базе</small></div></div><div className="stat-card"><div className="stat-icon purple"><ClipboardList size={19} /></div><div><span>Записей работ</span><strong>{totalWorks}</strong><small>в истории</small></div></div><div className="stat-card revenue finance-trigger" role="button" tabIndex={0} onClick={() => setFinanceOpen(true)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") setFinanceOpen(true); }}><div className="stat-icon gold"><Sparkles size={19} /></div><div><span>Оборот по истории</span><strong>{money(totalRevenue)}</strong><small>Нажмите для детализации</small></div></div><div className="stat-card expense finance-trigger" role="button" tabIndex={0} onClick={() => setFinanceOpen(true)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") setFinanceOpen(true); }}><div className="stat-icon coral"><BarChart3 size={19} /></div><div><span>Расходы</span><strong>{money(totalExpenses)}</strong><small>Нажмите для детализации</small></div></div><div className="stat-card profit finance-trigger" role="button" tabIndex={0} onClick={() => setFinanceOpen(true)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") setFinanceOpen(true); }}><div className="stat-icon lime"><TrendingUp size={19} /></div><div><span>Чистая прибыль</span><strong>{money(totalProfit)}</strong><small>Нажмите для детализации</small></div></div></section><div className="overview-grid"><section className="panel"><div className="panel-head"><div><h2>Быстрый доступ</h2><p>Основные действия сотрудника</p></div></div><div className="quick-actions"><button onClick={() => setModal("client")}><Users size={18} /> Добавить клиента</button><button onClick={openWork}><ClipboardList size={18} /> Добавить работу</button><button onClick={openAppointment}><CalendarDays size={18} /> Создать запись</button></div></section><section className="panel"><div className="panel-head"><div><h2>Ближайшие записи</h2><p>{appointments.filter(a => a.status === "Запланирована").length ? `${appointments.filter(a => a.status === "Запланирована").length} запланировано` : "Запланированных записей нет"}</p></div><button className="icon-btn" onClick={() => goTo("calendar")}><ChevronRight size={18} /></button></div>{appointments.filter(a => a.status === "Запланирована").slice(0, 3).map(a => { const client = clients.find(c => c.id === a.clientId); const car = client?.cars.find(item => item.id === a.carId); const dateParts = appointmentDateParts(a.date); return <div className="appointment-mini" key={a.id}><div className="appointment-date"><strong>{dateParts.day}</strong><span>{dateParts.month}</span><b>{a.time}</b></div><div className="appointment-info"><strong>{a.service || "Новая запись"}</strong><span>{client?.name || "Клиент"}{car ? ` · ${car.brand} ${car.model}` : ""}</span><small>{car?.plate || "Автомобиль не указан"}</small></div><span className="appointment-status appointment-status-Запланирована">Запланирована</span></div>; })}{!appointments.some(a => a.status === "Запланирована") && <div className="empty-small">Добавьте первую запись через календарь</div>}</section></div><SpendingAnalytics clients={clients} /></>}
+      {activeNav === "clients" && <section className="panel full-panel clients-directory"><div className="panel-head"><div><h2>Клиентская база</h2><p>Нажмите на клиента — карточка откроется в отдельном окне</p></div><button className="icon-btn" onClick={() => setModal("client")}><Plus size={18} /></button></div><div className="search-box"><Search size={17} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Поиск по имени, номеру или авто..." /></div><div className="client-list">{filteredClients.map(clientRow)}</div>{!filteredClients.length && <div className="empty-history"><Users size={28} /><strong>Клиенты не найдены</strong></div>}</section>}
+      {activeNav === "cars" && <section className="panel full-panel"><div className="panel-head"><div><h2>Автомобили клиентов</h2><p>Нажмите на автомобиль, чтобы открыть клиента и историю работ</p></div></div><div className="cars-grid">{clients.flatMap(client => client.cars.map(car => carCard(client, car)))}{!clients.some(c => c.cars.length) && <div className="empty-history"><CarFront size={28} /><strong>Автомобилей пока нет</strong></div>}</div></section>}
+      {activeNav === "history" && <section className="panel full-panel"><div className="panel-head"><div><h2>История работ</h2><p>Все работы с возможностью изменить рабочий статус</p></div><select className="history-filter" value={workFilter} onChange={e => setWorkFilter(e.target.value as "Все" | WorkStatus)}><option>Все</option>{statuses.map(status => <option key={status}>{status}</option>)}</select></div><div className="history-table">{visibleWorks.map(({ client, car, work }) => <div className="history-row" key={work.id} onClick={() => openClientDetail(client, car.id)}><div><strong>{client.name}</strong><span>{car.brand} {car.model} · {car.plate}</span></div><div className="history-services">{work.services.slice(0, 2).map(s => s.name).join(", ")}</div><div><select className="history-status-select" value={work.status || "Выполнено"} onClick={e => e.stopPropagation()} onChange={e => updateAnyWorkStatus(work.id, e.target.value as WorkStatus)}>{statuses.map(status => <option key={status}>{status}</option>)}</select></div><strong>{work.status === "Отменено" ? "Не учитывается" : money(workTotal(work))}</strong></div>)}{!visibleWorks.length && <div className="empty-history"><ClipboardList size={28} /><strong>Работ с таким статусом нет</strong></div>}</div></section>}
+      {activeNav === "calendar" && <CalendarView month={calendarMonth} setMonth={setCalendarMonth} appointments={appointments.filter(a => a.status === "Запланирована")} clients={clients} onAdd={openAppointment} onDayClick={setCalendarDateDetails} onStatusChange={updateAppointmentStatus} />}
+      {activeNav === "settings" && <section className="panel settings-page"><div className="panel-head"><div><h2>Настройки кабинета</h2><p>Данные студии и рабочие параметры</p></div></div><form onSubmit={e => { e.preventDefault(); saveStudioSettings(studioSettings, true); localStorage.setItem("carstyling31-neon-color", neonColor); }}><label>Телефон студии<input name="phone" value={studioSettings.phone} onChange={e => saveStudioSettings({ ...studioSettings, phone: e.target.value })} /></label><label>Город<input name="city" value={studioSettings.city} onChange={e => saveStudioSettings({ ...studioSettings, city: e.target.value })} /></label><div className="neon-settings-card"><div><strong>Цвет неоновой подсветки</strong><span>Меню, активные карточки и акценты интерфейса</span></div><div className="neon-color-control"><input aria-label="Выбрать цвет неоновой подсветки" type="color" value={neonColor} onChange={e => { const color = e.target.value; setNeonColor(color); localStorage.setItem("carstyling31-neon-color", color); saveStudioSettings(studioSettings, false, color); }} /><code>{neonColor.toUpperCase()}</code></div></div><label className="settings-check"><input type="checkbox" defaultChecked /> Показывать подсказки в формах</label><button className="primary-btn" type="submit">Сохранить настройки</button><div className="settings-export"><div><strong>Резервный экспорт базы</strong><span>Клиенты, автомобили, история работ и траты в CSV для Excel</span></div><button className="outline-btn" type="button" onClick={exportDatabaseCsv}>Скачать CSV</button></div><div className="settings-export"><div><strong>Облако GitHub</strong><span>{getRepoName() || "не подключено"} · данные хранятся на устройстве и синхронизируются при наличии сети</span></div><button className="outline-btn" type="button" onClick={() => { if (window.confirm("Выйти из кабинета на этом устройстве? Данные в облаке останутся. Несинхронизированные изменения на этом устройстве пропадут.")) { disconnectGithub(); window.location.reload(); } }}>Выйти</button></div></form></section>}
+    </main>
+    {financeOpen && <FinanceModal month={financeMonth} setMonth={setFinanceMonth} records={allWorks} onClose={() => setFinanceOpen(false)} />}
+    {modal && <ModalContent modal={modal} setModal={setModal} selectedClient={selectedClient} selectedCar={selectedCar} editingClientId={editingClientId} editingCarId={editingCarId} clients={clients} addClient={addClient} editClient={editClient} addOrEditCar={addOrEditCar} addWork={addWork} addAppointment={addAppointment} openEditClient={openEditClient} openEditCar={openEditCar} deleteClient={deleteClient} openCar={openCar} openWork={openWork} updateWorkStatus={updateWorkStatus} deleteWork={deleteWork} selectCar={setSelectedCarId} workPrices={workPrices} setWorkPrices={setWorkPrices} workCosts={workCosts} setWorkCosts={setWorkCosts} customServiceNames={customServiceNames} setCustomServiceNames={setCustomServiceNames} serviceCategory={serviceCategory} setServiceCategory={setServiceCategory} carPhoto={carPhoto} setCarPhoto={setCarPhoto} workClientId={workClientId} setWorkClientId={(id: number) => { setWorkClientId(id); setWorkCarId(clients.find(c => c.id === id)?.cars[0]?.id || 0); }} workCarId={workCarId} setWorkCarId={setWorkCarId} workNewClient={workNewClient} setWorkNewClient={setWorkNewClient} appointmentClientId={appointmentClientId} setAppointmentClientId={(id: number) => { setAppointmentClientId(id); setAppointmentCarId(clients.find(c => c.id === id)?.cars[0]?.id || 0); }} appointmentCarId={appointmentCarId} setAppointmentCarId={setAppointmentCarId} appointmentNewClient={appointmentNewClient} setAppointmentNewClient={setAppointmentNewClient} appointmentService={appointmentService} setAppointmentService={setAppointmentService} appointmentCustomService={appointmentCustomService} setAppointmentCustomService={setAppointmentCustomService} appointmentPrice={appointmentPrice} setAppointmentPrice={setAppointmentPrice} appointmentServicePrices={appointmentServicePrices} setAppointmentServicePrices={setAppointmentServicePrices} appointmentServiceCosts={appointmentServiceCosts} setAppointmentServiceCosts={setAppointmentServiceCosts} appointmentCustomServiceNames={appointmentCustomServiceNames} setAppointmentCustomServiceNames={setAppointmentCustomServiceNames} />}{calendarDateDetails && <DayAppointmentsModal date={calendarDateDetails} appointments={appointments.filter(appointment => appointment.status === "Запланирована")} clients={clients} onClose={() => setCalendarDateDetails(null)} onStatusChange={updateAppointmentStatus} />}
+  </div>;
+}
+
+function AccessLoading() {
+  return <div className="access-screen"><div className="access-card"><img src={LOGO} alt="CARSTYLING 31" /><div className="access-spinner" /><strong>Проверяем доступ…</strong><span>Подключаем защищённую CRM-базу</span></div></div>;
+}
+
+function AccessScreen() {
+  const [repo, setRepo] = useState("");
+  const [token, setToken] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    setPending(true);
+    try {
+      await connectGithub(repo, token);
+    } catch (connectError) {
+      setError(connectError instanceof Error ? connectError.message : "Не удалось подключиться");
+      setPending(false);
+    }
+  };
+  return <div className="access-screen"><form className="access-card access-form" onSubmit={submit}><img src={LOGO} alt="CARSTYLING 31" /><div className="eyebrow">ПОДКЛЮЧЕНИЕ К ОБЛАЧНОЙ БАЗЕ</div><h1>CARSTYLING <span>31</span></h1><p>Укажите приватный репозиторий GitHub с данными и токен доступа. Это нужно один раз на каждом устройстве.</p><label>Репозиторий с данными<input value={repo} onChange={e => setRepo(e.target.value)} placeholder="владелец/carstyling31-data" autoCapitalize="none" autoCorrect="off" spellCheck={false} required /></label><label>Токен доступа GitHub<input type="password" autoComplete="off" value={token} onChange={e => setToken(e.target.value)} placeholder="github_pat_…" required /></label>{error && <div className="access-error">{error}</div>}<button className="primary-btn" type="submit" disabled={pending}>{pending ? "Проверяем…" : "Подключить"} {!pending && <ChevronRight size={17} />}</button><small>Токен хранится только на этом устройстве. Без него данные не открываются.</small></form></div>;
+}
+
+function SpendingAnalytics({ clients }: { clients: Client[] }) {
+  const monthly = useMemo(() => {
+    const anchor = new Date();
+    const result = Array.from({ length: 6 }, (_, index) => {
+      const date = new Date(anchor.getFullYear(), anchor.getMonth() - 5 + index, 1);
+      return { key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`, label: date.toLocaleDateString("ru-RU", { month: "short" }).replace(".", ""), revenue: 0, expenses: 0, profit: 0 };
+    });
+    clients.forEach(client => client.cars.forEach(car => car.works.forEach(work => {
+      if (work.status === "Отменено" || !/^\d{4}-\d{2}-\d{2}$/.test(work.date)) return;
+      const month = result.find(item => item.key === work.date.slice(0, 7));
+      if (month) { month.revenue += workTotal(work); month.expenses += workExpenses(work); month.profit += workProfit(work); }
+    })));
+    return result;
+  }, [clients]);
+  const ranking = useMemo(() => clients.map(client => ({ client, total: clientTotal(client) })).filter(item => item.total > 0).sort((a, b) => b.total - a.total).slice(0, 5), [clients]);
+  const maxValue = Math.max(...monthly.flatMap(item => [item.revenue, item.expenses, item.profit]), 1);
+  const points = (field: "revenue" | "expenses" | "profit") => monthly.map((item, index) => `${40 + index * 128},${214 - (item[field] / maxValue) * 164}`).join(" ");
+  const compactMoney = (value: number) => value >= 1000000 ? `${(value / 1000000).toFixed(1).replace(".0", "")} млн` : value >= 1000 ? `${Math.round(value / 1000)} тыс.` : `${value} ₽`;
+  return <section className="analytics-grid"><div className="panel analytics-panel spending-chart"><div className="panel-head"><div><h2><TrendingUp size={17} /> Финансовая динамика</h2><p>Оборот, расходы и чистая прибыль за 6 месяцев</p></div><span className="analytics-caption">Без отменённых</span></div><div className="analytics-legend"><span><i className="legend-revenue" /> Оборот</span><span><i className="legend-expenses" /> Расходы</span><span><i className="legend-profit" /> Чистая прибыль</span></div><div className="chart-wrap"><svg viewBox="0 0 720 260" role="img" aria-label="График оборота, расходов и чистой прибыли"><defs><linearGradient id="spendingArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--neon-cyan)" stopOpacity=".2" /><stop offset="100%" stopColor="var(--neon-cyan)" stopOpacity="0" /></linearGradient></defs>{[0,1,2,3].map(line => <line key={line} x1="40" x2="680" y1={50 + line * 55} y2={50 + line * 55} className="chart-grid-line" />)}<polygon points={`40,214 ${points("revenue")} 680,214`} fill="url(#spendingArea)" /><polyline points={points("revenue")} className="spending-line line-revenue" /><polyline points={points("expenses")} className="spending-line line-expenses" /><polyline points={points("profit")} className="spending-line line-profit" />{monthly.map((item, index) => { const x = 40 + index * 128; return <g key={item.key}><circle cx={x} cy={214 - (item.revenue / maxValue) * 164} r="4" className="chart-point point-revenue" /><circle cx={x} cy={214 - (item.expenses / maxValue) * 164} r="3" className="chart-point point-expenses" /><circle cx={x} cy={214 - (item.profit / maxValue) * 164} r="3" className="chart-point point-profit" /><text x={x} y="242" textAnchor="middle" className="chart-label">{item.label}</text></g>; })}</svg>{!monthly.some(item => item.revenue > 0 || item.expenses > 0) && <div className="chart-empty"><BarChart3 size={22} /> Данных для графика пока нет</div>}</div></div><div className="panel analytics-panel client-ranking"><div className="panel-head"><div><h2><BarChart3 size={17} /> Клиенты по тратам</h2><p>Топ клиентов за всё время</p></div></div><div className="ranking-list">{ranking.map((item, index) => <div className="ranking-row" key={item.client.id}><span className="ranking-index">0{index + 1}</span><div className="ranking-client"><strong>{item.client.name}</strong><span>{item.client.cars.length} авто</span></div><div className="ranking-bar"><i style={{ width: `${Math.max(8, (item.total / ranking[0].total) * 100)}%` }} /></div><strong className="ranking-value">{compactMoney(item.total)}</strong></div>)}{!ranking.length && <div className="chart-empty"><BarChart3 size={22} /> История трат пока пуста</div>}</div></div></section>;
+}
+
+function ClientDetail({ selectedClient, selectedCar, openEditClient, openEditCar, deleteClient, openCar, openWork, updateWorkStatus, deleteWork, selectCar }: { selectedClient?: Client; selectedCar?: Car; openEditClient: (c: Client) => void; openEditCar: (c: Car) => void; deleteClient: () => void; openCar: () => void; openWork: () => void; updateWorkStatus: (id: number, status: WorkStatus) => void; deleteWork: (id: number) => void; selectCar: (id: number) => void }) {
+  if (!selectedClient) return <div className="empty-history"><Users size={28} /><strong>Выберите клиента</strong></div>;
+  return <div className="client-detail-window"><div className="detail-head"><div><div className="eyebrow">КАРТОЧКА КЛИЕНТА</div><h2>{selectedClient.name}</h2><div className="contact"><Phone size={14} /><PhoneActions phone={selectedClient.phone} /></div><div className="client-total">Всего потрачено за всё время: <strong>{money(clientTotal(selectedClient))}</strong></div></div><div className="card-actions"><button className="icon-btn" onClick={() => openEditClient(selectedClient)} title="Редактировать клиента"><Pencil size={15} /></button><button className="danger-ghost" onClick={() => deleteClient()} title="Удалить клиента"><Trash2 size={16} /></button></div></div><div className="car-tabs">{selectedClient.cars.map(car => <button key={car.id} className={car.id === selectedCar?.id ? "active" : ""} onClick={() => selectCar(car.id)}>{car.plate}</button>)}<button className="add-car-tab" onClick={openCar}><Plus size={15} /> Автомобиль</button></div>{selectedCar ? <><div className="vehicle-card"><div className="vehicle-visual">{selectedCar.photo ? <img src={selectedCar.photo} alt={`${selectedCar.brand} ${selectedCar.model}`} /> : <CarFront size={34} />}</div><div><span className="eyebrow">АВТОМОБИЛЬ</span><h3>{selectedCar.brand} {selectedCar.model}</h3><div className="plate">{selectedCar.plate}</div><div className="car-total">Потрачено за автомобиль: <strong>{money(carTotal(selectedCar))}</strong></div></div><button className="more-btn" onClick={() => openEditCar(selectedCar)} title="Редактировать автомобиль"><Pencil size={17} /></button></div><div className="history-head"><div><h3>История работ</h3><span>{selectedCar.works.length ? `${selectedCar.works.length} записи` : "Пока нет записей"}</span></div><button className="outline-btn" onClick={openWork}><Plus size={16} /> Добавить работу</button></div><div className="history-list">{selectedCar.works.map(work => <div className="work-card" key={work.id}><div className="work-card-head"><div className="work-date"><CalendarDays size={14} />{formatWorkDate(work.date)}{work.time && <b>{work.time}</b>}</div><button type="button" className="work-delete" onClick={() => deleteWork(work.id)} title="Удалить запись"><Trash2 size={13} /></button></div><div className="work-status-line"><span>Статус выполнения</span><select value={work.status || "Выполнено"} onChange={e => updateWorkStatus(work.id, e.target.value as WorkStatus)}>{statuses.map(status => <option key={status}>{status}</option>)}</select></div>{work.services.map((s, i) => <div className="service-line" key={i}><span><b>{s.category}</b>{s.name}</span><strong>{work.status === "Отменено" ? "—" : money(s.price)}</strong></div>)}{work.note && <div className="work-note">{work.note}</div>}<div className="work-total"><span>Итого</span><strong>{work.status === "Отменено" ? "Не учитывается" : money(workTotal(work))}</strong></div>{work.status !== "Отменено" && <div className="work-finance"><span>Расходы <b>{money(workExpenses(work))}</b></span><span>Чистая прибыль <b>{money(workProfit(work))}</b></span></div>}</div>)}{!selectedCar.works.length && <div className="empty-history"><ClipboardList size={28} /><strong>История пока пуста</strong><span>Добавьте первую запись о выполненных работах</span><button className="outline-btn" onClick={openWork}><Plus size={16} /> Добавить работу</button></div>}</div></> : <div className="empty-history"><CarFront size={28} /><strong>У клиента пока нет автомобиля</strong><button className="outline-btn" onClick={openCar}><Plus size={16} /> Добавить автомобиль</button></div>}</div>;
+}
+
+function CalendarView({ month, setMonth, appointments, clients, onAdd, onDayClick, onStatusChange }: { month: Date; setMonth: (d: Date) => void; appointments: Appointment[]; clients: Client[]; onAdd: () => void; onDayClick: (date: string) => void; onStatusChange: (id: number, status: AppointmentStatus) => void }) {
+  const visibleAppointments = appointments.filter(appointment => appointment.status === "Запланирована");
+  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate(); const offset = (new Date(month.getFullYear(), month.getMonth(), 1).getDay() + 6) % 7; const label = month.toLocaleDateString("ru-RU", { month: "long", year: "numeric" }); const monthPrefix = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`; const busyDays = new Set(visibleAppointments.filter(a => a.date.startsWith(monthPrefix)).map(a => a.date)).size;
+  return <section className="panel calendar-panel"><div className="calendar-toolbar"><div><h2>{label[0].toUpperCase() + label.slice(1)}</h2><p>Только запланированные записи{busyDays ? ` · Загруженных дней: ${busyDays}` : ""}</p></div><div className="calendar-actions"><span className="status-badge status-Запланировано">Запланирована</span><button className="icon-btn" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>‹</button><button className="outline-btn" onClick={() => setMonth(new Date(2026, 11, 1))}>Сегодня</button><button className="icon-btn" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>›</button><button className="primary-btn" onClick={onAdd}><Plus size={16} /> Запись</button></div></div><div className="calendar-weekdays">{["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(day => <span key={day}>{day}</span>)}</div><div className="calendar-grid">{Array.from({ length: offset }).map((_, i) => <div className="calendar-cell muted-cell" key={`empty-${i}`} />)}{Array.from({ length: days }).map((_, i) => { const day = i + 1; const iso = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`; const dayAppointments = visibleAppointments.filter(a => a.date === iso); return <div className={`calendar-cell ${dayAppointments.length ? "has-appointments" : ""} ${dayAppointments.length >= 3 ? "busy-high" : dayAppointments.length === 2 ? "busy-medium" : dayAppointments.length === 1 ? "busy-low" : ""}`} key={iso} onClick={() => onDayClick(iso)} title={dayAppointments.length >= 2 ? `Высокая загрузка: ${dayAppointments.length} записи` : undefined}><b>{day}</b>{dayAppointments.length > 0 && <div className="calendar-load"><span className="calendar-load-dot" />{dayAppointments.length} {dayAppointments.length === 1 ? "запись" : "записи"}</div>}{dayAppointments.map(a => { const client = clients.find(c => c.id === a.clientId); const car = client?.cars.find(c => c.id === a.carId); return <div className="calendar-event" key={a.id}><strong>{a.time} · {a.service || "Запись"}</strong><span>{client?.name || "Клиент"}</span><small>{car ? `${car.brand} ${car.model}` : "Автомобиль"}</small></div>; })}</div>; })}</div></section>;
+}
+
+function PhoneActions({ phone }: { phone?: string }) {
+  const [copied, setCopied] = useState(false);
+  if (!phone) return <span>Телефон не указан</span>;
+  const tel = phone.replace(/[^\d+]/g, "");
+  const copyPhone = async () => {
+    try { await navigator.clipboard.writeText(phone); setCopied(true); window.setTimeout(() => setCopied(false), 1400); } catch { /* clipboard may be unavailable */ }
+  };
+  return <span className="phone-actions"><a href={`tel:${tel}`} onClick={e => e.stopPropagation()}>{phone}</a><button type="button" onClick={e => { e.stopPropagation(); void copyPhone(); }} title="Скопировать номер">{copied ? "Скопировано" : "Копировать"}</button></span>;
+}
+
+function DayAppointmentsModal({ date, appointments, clients, onClose, onStatusChange }: { date: string; appointments: Appointment[]; clients: Client[]; onClose: () => void; onStatusChange: (id: number, status: AppointmentStatus) => void }) {
+  const dayAppointments = appointments.filter(a => a.date === date).sort((a, b) => a.time.localeCompare(b.time));
+  const label = new Date(`${date}T12:00:00`).toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  return <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}><div className="modal day-appointments-modal"><div className="modal-head"><div><div className="eyebrow">КАЛЕНДАРЬ ЗАПИСЕЙ</div><h2>{label[0].toUpperCase() + label.slice(1)}</h2><p className="modal-subtitle">{dayAppointments.length ? `${dayAppointments.length} записи на этот день` : "Записей на этот день нет"}</p></div><button className="icon-btn" onClick={onClose}><X size={18} /></button></div><div className="day-appointments-list">{dayAppointments.map(item => { const client = clients.find(c => c.id === item.clientId); const car = client?.cars.find(c => c.id === item.carId); return <div className="day-appointment-card" key={item.id}><div className="day-appointment-time">{item.time}</div><div className="day-appointment-main"><strong>{client?.name || "Клиент не найден"}</strong><PhoneActions phone={client?.phone} /><span>{car ? `${car.brand} ${car.model} · ${car.plate}` : "Автомобиль не найден"}</span><b>{item.service || "Услуга не указана"}</b>{item.status !== "Отменена" && typeof item.price === "number" && item.price > 0 && <strong>{money(item.price)}</strong>}{item.note && <small>{item.note}</small>}</div><select className="appointment-status-select" value={item.status} onChange={e => onStatusChange(item.id, e.target.value as AppointmentStatus)}><option value="Запланирована">Запланирована</option><option value="Подтверждена">Подтверждена</option><option value="Завершена">Завершена</option><option value="Отменена">Отменена</option></select></div>; })}{!dayAppointments.length && <div className="empty-history"><CalendarDays size={28} /><strong>На эту дату записей нет</strong></div>}</div></div></div>;
+}
+
+function FinanceModal({ month, setMonth, records, onClose }: { month: string; setMonth: (value: string) => void; records: WorkRecord[]; onClose: () => void }) {
+  const monthRecords = useMemo(() => records.filter(({ work }) => work.status !== "Отменено" && workMonthKey(work.date) === month), [records, month]);
+  const services = useMemo(() => monthRecords.flatMap(({ client, car, work }) => work.services.map(service => ({ client, car, work, service }))), [monthRecords]);
+  const revenue = monthRecords.reduce((sum, item) => sum + workTotal(item.work), 0);
+  const expenses = monthRecords.reduce((sum, item) => sum + workExpenses(item.work), 0);
+  const monthLabel = month ? new Date(`${month}-01T12:00:00`).toLocaleDateString("ru-RU", { month: "long", year: "numeric" }) : "Выберите месяц";
+  return <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}><div className="modal finance-modal"><div className="modal-head"><div><div className="eyebrow">ФИНАНСОВЫЙ ОТЧЁТ</div><h2>Затраты и прибыль</h2><p className="modal-subtitle">Детализация по услугам за выбранный месяц</p></div><button className="icon-btn" onClick={onClose}><X size={18} /></button></div><div className="finance-content"><label className="finance-period">Период<input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label><div className="finance-summary"><div><span>Оборот</span><strong>{money(revenue)}</strong></div><div><span>Расходы</span><strong>{money(expenses)}</strong></div><div><span>Чистая прибыль</span><strong>{money(revenue - expenses)}</strong></div></div><div className="finance-report-title"><div><h3>{monthLabel[0]?.toUpperCase() + monthLabel.slice(1)}</h3><span>{services.length ? `${services.length} услуг · ${monthRecords.length} работ` : "Нет работ за этот месяц"}</span></div></div>{services.length ? <div className="finance-detail-list">{services.map(({ client, car, work, service }, index) => <div className="finance-detail-row" key={`${work.id}-${service.category}-${service.name}-${index}`}><div className="finance-detail-main"><strong>{service.name}</strong><span>{service.category} · {client.name} · {car.brand} {car.model}</span><small>{formatWorkDate(work.date)}{work.time ? ` · ${work.time}` : ""}</small></div><div className="finance-detail-values"><span><em>Оборот</em>{money(service.price)}</span><span className="expense-value"><em>Расходы</em>{money(service.cost || 0)}</span><span className="profit-value"><em>Прибыль</em>{money((service.price || 0) - (service.cost || 0))}</span></div></div>)}</div> : <div className="finance-empty"><BarChart3 size={25} /><strong>За {monthLabel} данных нет</strong><span>Выберите другой месяц или добавьте работу с указанной датой.</span></div>}</div></div></div>;
+}
+
+function ModalContent({ modal, setModal, selectedClient, selectedCar, editingClientId, editingCarId, clients, addClient, editClient, addOrEditCar, addWork, addAppointment, openEditClient, openEditCar, deleteClient, openCar, openWork, updateWorkStatus, deleteWork, selectCar, workPrices, setWorkPrices, workCosts, setWorkCosts, customServiceNames, setCustomServiceNames, serviceCategory, setServiceCategory, carPhoto, setCarPhoto, workClientId, setWorkClientId, workCarId, setWorkCarId, workNewClient, setWorkNewClient, appointmentClientId, setAppointmentClientId, appointmentCarId, setAppointmentCarId, appointmentNewClient, setAppointmentNewClient, appointmentService, setAppointmentService, appointmentCustomService, setAppointmentCustomService, appointmentPrice, setAppointmentPrice, appointmentServicePrices, setAppointmentServicePrices, appointmentServiceCosts, setAppointmentServiceCosts, appointmentCustomServiceNames, setAppointmentCustomServiceNames }: any) {
+  const editClientData = clients.find((c: Client) => c.id === editingClientId) || selectedClient;
+  const editCarData = selectedClient?.cars.find((c: Car) => c.id === editingCarId) || selectedCar;
+  const appointmentCars: Car[] = clients.find((c: Client) => c.id === appointmentClientId)?.cars || [];
+  const workCars: Car[] = clients.find((c: Client) => c.id === workClientId)?.cars || [];
+  return <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setModal(null); }}><div className={`modal ${modal === "clientDetail" ? "detail-modal" : ""}`}><div className="modal-head"><div><div className="eyebrow">CARSTYLING 31</div><h2>{modal === "client" ? "Новый клиент" : modal === "editClient" ? "Редактировать клиента" : modal === "clientDetail" ? "Карточка клиента" : modal === "car" ? "Добавить автомобиль" : modal === "editCar" ? "Редактировать автомобиль" : modal === "work" ? "Новая запись о работе" : "Новая запись в календаре"}</h2></div><button className="icon-btn" onClick={() => setModal(null)}><X size={18} /></button></div>{modal === "clientDetail" && <ClientDetail selectedClient={selectedClient} selectedCar={selectedCar} openEditClient={openEditClient} openEditCar={openEditCar} deleteClient={deleteClient} openCar={openCar} openWork={openWork} updateWorkStatus={updateWorkStatus} deleteWork={deleteWork} selectCar={selectCar} />}{(modal === "client" || modal === "editClient") && <form onSubmit={modal === "client" ? addClient : editClient}><label>Имя клиента<input name="name" required defaultValue={modal === "editClient" ? editClientData?.name : ""} placeholder="Например, Сергей Иванов" /></label><label>Телефон<input name="phone" defaultValue={modal === "editClient" ? editClientData?.phone : ""} placeholder="+7 (___) ___-__-__" /></label><button className="primary-btn full" type="submit">{modal === "client" ? "Создать клиента" : "Сохранить изменения"} <ChevronRight size={17} /></button></form>}{(modal === "car" || modal === "editCar") && <form onSubmit={addOrEditCar}><label>Фото автомобиля<input type="file" accept="image/*" onChange={async e => { const file = e.target.files?.[0]; if (file) setCarPhoto(await compressCarPhoto(file)); }} /></label>{carPhoto && <div className="photo-preview"><img src={carPhoto} alt="Предпросмотр автомобиля" /><span>Фото готово к сохранению</span></div>}<label>Госномер<input name="plate" required defaultValue={editCarData?.plate || ""} placeholder="А 123 ВС 31" /></label><div className="form-two"><label>Марка<input name="brand" required defaultValue={editCarData?.brand || ""} placeholder="BMW" /></label><label>Модель<input name="model" required defaultValue={editCarData?.model || ""} placeholder="M4 Competition" /></label></div><button className="primary-btn full" type="submit">{modal === "car" ? "Сохранить автомобиль" : "Сохранить изменения"} <ChevronRight size={17} /></button></form>}{modal === "work" && <form onSubmit={addWork}><div className="appointment-mode"><button type="button" className={!workNewClient ? "active" : ""} onClick={() => setWorkNewClient(false)}>Клиент из базы</button><button type="button" className={workNewClient ? "active" : ""} onClick={() => setWorkNewClient(true)}>Новый клиент</button></div>{workNewClient ? <><label>Имя клиента<input name="newWorkName" required placeholder="Имя и фамилия" /></label><label>Телефон<input name="newWorkPhone" placeholder="Телефон" /></label><div className="form-two"><label>Марка<input name="newWorkBrand" required placeholder="BMW" /></label><label>Модель<input name="newWorkModel" required placeholder="M4 Competition" /></label></div><label>Госномер<input name="newWorkPlate" required placeholder="А 123 ВС 31" /></label></> : <><label>Клиент<select name="workClientId" required value={workClientId} onChange={e => setWorkClientId(Number(e.target.value))}>{clients.map((client: Client) => <option value={client.id} key={client.id}>{client.name}</option>)}</select></label><label>Автомобиль<select name="workCarId" required value={workCarId || workCars[0]?.id || ""} onChange={e => setWorkCarId(Number(e.target.value))}>{workCars.map((car: Car) => <option value={car.id} key={car.id}>{car.brand} {car.model} ({car.plate})</option>)}</select></label></>}<div className="form-two"><label>Дата<input name="workDate" type="date" required defaultValue={todayISO()} /></label><label>Время<input name="workTime" type="time" required defaultValue="12:00" /></label></div><div className="service-selector"><div className="category-tabs">{serviceCategories.map((cat, i) => <button type="button" key={cat.name} className={i === serviceCategory ? "active" : ""} onClick={() => setServiceCategory(i)}>{cat.name}</button>)}</div><div className="service-selection-summary">Выбрано услуг: <strong>{Object.keys(workPrices as Record<string, string>).length}</strong> · можно выбрать в разных категориях</div><div className="service-finance"><div><span>Оборот</span><strong>{money(Object.values(workPrices as Record<string, string>).reduce((sum, value) => sum + (Number(String(value).replace(/[^0-9]/g, "")) || 0), 0))}</strong></div><div><span>Расходы</span><strong>{money(Object.values(workCosts as Record<string, string>).reduce((sum, value) => sum + (Number(String(value).replace(/[^0-9]/g, "")) || 0), 0))}</strong></div><div><span>Чистая прибыль</span><strong>{money(Object.values(workPrices as Record<string, string>).reduce((sum, value) => sum + (Number(String(value).replace(/[^0-9]/g, "")) || 0), 0) - Object.values(workCosts as Record<string, string>).reduce((sum, value) => sum + (Number(String(value).replace(/[^0-9]/g, "")) || 0), 0))}</strong></div></div><div className="service-options">{serviceCategories[serviceCategory].items.map(item => { const serviceKey = `${serviceCategories[serviceCategory].name}::${item}`; const selectedService = Object.prototype.hasOwnProperty.call(workPrices, serviceKey); return <label className={`service-option ${selectedService ? "selected" : ""}`} key={item}><input type="checkbox" checked={selectedService} onChange={e => setWorkPrices((current: Record<string, string>) => { const next = { ...current }; if (e.target.checked) next[serviceKey] = next[serviceKey] || ""; else delete next[serviceKey]; return next; })} /><span>{item}</span>{item === "Свой вариант" && <input className="custom-service-name" onClick={e => e.stopPropagation()} value={customServiceNames[serviceCategories[serviceCategory].name] || ""} onChange={e => setCustomServiceNames((current: Record<string, string>) => ({ ...current, [serviceCategories[serviceCategory].name]: e.target.value }))} placeholder="Название" />}{item !== "Свой вариант" && <span className="service-spacer" />}<input onClick={e => e.stopPropagation()} value={workPrices[serviceKey] || ""} onChange={e => setWorkPrices((current: Record<string, string>) => ({ ...current, [serviceKey]: e.target.value }))} placeholder="Цена" inputMode="numeric" /><small>₽</small><input className="service-cost-input" onClick={e => e.stopPropagation()} value={workCosts[serviceKey] || ""} onChange={e => setWorkCosts((current: Record<string, string>) => ({ ...current, [serviceKey]: e.target.value }))} placeholder="Расходы" inputMode="numeric" /><small>₽</small></label>; })}</div></div><label>Статус выполнения<select name="status" defaultValue="Запланировано">{statuses.map(status => <option key={status}>{status}</option>)}</select></label><label>Заметка<textarea name="note" rows={2} placeholder="Комментарий по работе, материалы, рекомендации..." /></label><button className="primary-btn full" type="submit">Сохранить запись <ChevronRight size={17} /></button></form>}{modal === "appointment" && <form onSubmit={addAppointment}><label>Дата<input name="date" type="date" required defaultValue={todayISO()} /></label><label>Время<input name="time" type="time" required defaultValue="10:00" /></label><div className="appointment-mode"><button type="button" className={!appointmentNewClient ? "active" : ""} onClick={() => setAppointmentNewClient(false)}>Клиент из базы</button><button type="button" className={appointmentNewClient ? "active" : ""} onClick={() => setAppointmentNewClient(true)}>Новый клиент</button></div>{appointmentNewClient ? <><label>Имя клиента<input name="newName" required placeholder="Имя и фамилия" /></label><label>Телефон<input name="newPhone" placeholder="Телефон" /></label><div className="form-two"><label>Марка<input name="newBrand" required placeholder="BMW" /></label><label>Модель<input name="newModel" required placeholder="M4 Competition" /></label></div><label>Госномер<input name="newPlate" required placeholder="А 123 ВС 31" /></label></> : <><label>Клиент<select name="clientId" required value={appointmentClientId} onChange={e => setAppointmentClientId(Number(e.target.value))}>{clients.map((client: Client) => <option value={client.id} key={client.id}>{client.name}</option>)}</select></label><label>Автомобиль<select name="carId" required value={appointmentCarId || appointmentCars[0]?.id || ""} onChange={e => setAppointmentCarId(Number(e.target.value))}>{appointmentCars.map((car: Car) => <option value={car.id} key={car.id}>{car.brand} {car.model} ({car.plate})</option>)}</select></label></>}<div className="service-selector"><div className="category-tabs">{serviceCategories.map((cat, i) => <button type="button" key={cat.name} className={i === serviceCategory ? "active" : ""} onClick={() => setServiceCategory(i)}>{cat.name}</button>)}</div><div className="service-selection-summary">Выбрано услуг: <strong>{Object.keys(appointmentServicePrices as Record<string, string>).length}</strong> · можно выбрать в разных категориях</div><div className="service-finance"><div><span>Оборот</span><strong>{money(Object.values(appointmentServicePrices as Record<string, string>).reduce((sum, value) => sum + (Number(String(value).replace(/[^0-9]/g, "")) || 0), 0))}</strong></div><div><span>Расходы</span><strong>{money(Object.values(appointmentServiceCosts as Record<string, string>).reduce((sum, value) => sum + (Number(String(value).replace(/[^0-9]/g, "")) || 0), 0))}</strong></div><div><span>Чистая прибыль</span><strong>{money(Object.values(appointmentServicePrices as Record<string, string>).reduce((sum, value) => sum + (Number(String(value).replace(/[^0-9]/g, "")) || 0), 0) - Object.values(appointmentServiceCosts as Record<string, string>).reduce((sum, value) => sum + (Number(String(value).replace(/[^0-9]/g, "")) || 0), 0))}</strong></div></div><div className="service-options">{serviceCategories[serviceCategory].items.map(item => { const serviceKey = `${serviceCategories[serviceCategory].name}::${item}`; const selectedService = Object.prototype.hasOwnProperty.call(appointmentServicePrices, serviceKey); return <label className={`service-option ${selectedService ? "selected" : ""}`} key={item}><input type="checkbox" checked={selectedService} onChange={e => setAppointmentServicePrices((current: Record<string, string>) => { const next = { ...current }; if (e.target.checked) next[serviceKey] = next[serviceKey] || ""; else delete next[serviceKey]; return next; })} /><span>{item}</span>{item === "Свой вариант" && <input className="custom-service-name" onClick={e => e.stopPropagation()} value={appointmentCustomServiceNames[serviceCategories[serviceCategory].name] || ""} onChange={e => setAppointmentCustomServiceNames((current: Record<string, string>) => ({ ...current, [serviceCategories[serviceCategory].name]: e.target.value }))} placeholder="Название" />}{item !== "Свой вариант" && <span className="service-spacer" />}<input onClick={e => e.stopPropagation()} value={appointmentServicePrices[serviceKey] || ""} onChange={e => setAppointmentServicePrices((current: Record<string, string>) => ({ ...current, [serviceKey]: e.target.value }))} placeholder="Цена" inputMode="numeric" /><small>₽</small><input className="service-cost-input" onClick={e => e.stopPropagation()} value={appointmentServiceCosts[serviceKey] || ""} onChange={e => setAppointmentServiceCosts((current: Record<string, string>) => ({ ...current, [serviceKey]: e.target.value }))} placeholder="Расходы" inputMode="numeric" /><small>₽</small></label>; })}</div></div><label>Комментарий<textarea name="note" rows={2} placeholder="Дополнительная информация" /></label><button className="primary-btn full" type="submit">Добавить запись <ChevronRight size={17} /></button></form>}</div></div>;
+}
