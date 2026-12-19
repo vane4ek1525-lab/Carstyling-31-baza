@@ -127,7 +127,7 @@ export default function Home() {
   const [syncError, setSyncError] = useState("");
   const online = useOnline();
   const authQuery = trpc.auth.me.useQuery(undefined);
-  const cloudData = trpc.crm.getData.useQuery(undefined, { enabled: Boolean(authQuery.data), retry: false, refetchInterval: 3000, refetchIntervalInBackground: true, refetchOnWindowFocus: true, refetchOnReconnect: true, staleTime: 0 });
+  const cloudData = trpc.crm.getData.useQuery(undefined, { enabled: Boolean(authQuery.data), refetchInterval: 3000, refetchIntervalInBackground: true, refetchOnWindowFocus: true, refetchOnReconnect: true, staleTime: 0 });
   const saveCloudData = trpc.crm.saveData.useMutation();
   const appliedCloudVersion = useRef<string | null>(null);
   const appliedCloudFingerprint = useRef<string | null>(null);
