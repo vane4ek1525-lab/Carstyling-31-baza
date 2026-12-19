@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "check": "tsc --noEmit",
     "make:icon": "node scripts/make-icon.mjs",
-    "build:win": "npm run build && npm run make:icon && electron-builder --win nsis",
+    "build:win": "npm run build && npm run make:icon && electron-builder --win nsis --publish never",
     "desktop": "electron ."
   },
   "dependencies": {
