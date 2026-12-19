@@ -126,7 +126,7 @@ export default function Home() {
   const [syncStatus, setSyncStatus] = useState<"idle" | "saving" | "error">("idle");
   const [syncError, setSyncError] = useState("");
   const online = useOnline();
-  const authQuery = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
+  const authQuery = trpc.auth.me.useQuery(undefined);
   const cloudData = trpc.crm.getData.useQuery(undefined, { enabled: Boolean(authQuery.data), retry: false, refetchInterval: 3000, refetchIntervalInBackground: true, refetchOnWindowFocus: true, refetchOnReconnect: true, staleTime: 0 });
   const saveCloudData = trpc.crm.saveData.useMutation();
   const appliedCloudVersion = useRef<string | null>(null);
@@ -314,7 +314,7 @@ export default function Home() {
   const monthDays = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate();
   const firstDay = (new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1).getDay() + 6) % 7;
   const navItems = [["overview", "Обзор", LayoutDashboard], ["clients", "Клиенты", Users], ["cars", "Автомобили", CarFront], ["history", "История работ", ClipboardList], ["calendar", "Календарь", CalendarRange]] as const;
-  const statusBadge = (status?: WorkStatus) => <span className={`status-badge status-${(status || "Выполнено").replaceAll(" ", "-")}`}>{status || "Выполнено"}</span>;
+  const statusBadge = (status?: WorkStatus) => <span className={`status-badge status-${(status || "Выполнено").replace(/ /g, "-")}`}>{status || "Выполнено"}</span>;
   const clientRow = (client: Client) => { const primaryCar = client.cars[0]; const vehicleName = primaryCar ? `${primaryCar.brand || "Марка не указана"}${primaryCar.model ? ` ${primaryCar.model}` : ""}` : "Автомобиль не указан"; return <button key={client.id} className={`client-row ${client.id === selectedClientId ? "selected" : ""}`} onClick={() => openClientDetail(client)}><div className="client-avatar vehicle-brand-avatar" title={primaryCar?.photo ? `Фото автомобиля: ${vehicleName}` : `Автомобиль: ${vehicleName}`}><VehicleBrandLogo brand={primaryCar?.brand} photo={primaryCar?.photo} /></div><div className="client-main"><strong>{client.name}</strong><span>{client.phone || "Телефон не указан"}</span><small className="client-vehicle">Авто: {vehicleName}</small><small>{client.cars.length} {client.cars.length === 1 ? "автомобиль" : "автомобиля"}</small><small className="client-spent">За всё время: {money(clientTotal(client))}</small></div><ChevronRight size={16} /></button>; };
   const carCard = (client: Client, car: Car) => <div className="car-card" key={car.id} onClick={() => openClientDetail(client, car.id)}><div className="car-card-photo">{car.photo ? <img src={car.photo} alt={`${car.brand} ${car.model}`} /> : <CarFront size={30} />}</div><div className="car-card-info"><span className="eyebrow">{client.name}</span><h3>{car.brand} {car.model}</h3><span className="plate">{car.plate}</span><small>{car.works.length} записей в истории</small><small className="car-spent">Потрачено: {money(carTotal(car))}</small></div><div className="card-actions"><button className="icon-btn" onClick={e => { e.stopPropagation(); setSelectedClientId(client.id); setSelectedCarId(car.id); openEditCar(car); }} title="Редактировать автомобиль"><Pencil size={15} /></button><button className="icon-btn danger-icon" onClick={e => { e.stopPropagation(); setSelectedClientId(client.id); setSelectedCarId(car.id); deleteCar(car.id); }} title="Удалить автомобиль"><Trash2 size={15} /></button></div></div>;
 
