@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "vite build && node scripts/make-sw.mjs",
     "preview": "vite preview",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "make:icon": "node scripts/make-icon.mjs",
+    "build:win": "npm run build && npm run make:icon && electron-builder --win nsis",
+    "desktop": "electron ."
   },
   "dependencies": {
     "lucide-react": "^0.453.0",
@@ -19,6 +22,42 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.4",
     "typescript": "~5.9.3",
-    "vite": "^7.3.7"
+    "vite": "^7.3.7",
+    "electron": "22.3.27",
+    "electron-builder": "24.13.3",
+    "png-to-ico": "^2.1.8"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "ru.carstyling31.baza",
+    "productName": "CARSTYLING 31 — База клиентов",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CARSTYLING 31 — База клиентов",
+      "artifactName": "CARSTYLING-31-Setup-${version}.${ext}"
+    }
   }
 }
