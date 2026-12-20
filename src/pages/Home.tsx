@@ -205,6 +205,14 @@ export default function Home() {
     if (!window.confirm("Вернуть стандартное оформление и расположение главной страницы? Данные клиентов и работ не изменятся.")) return;
     updateUiSettings(defaultUiSettings);
   };
+  const moveDashboardBlock = (blockId: string, direction: -1 | 1) => {
+    const order = [...uiSettings.dashboardOrder];
+    const currentIndex = order.indexOf(blockId);
+    const nextIndex = currentIndex + direction;
+    if (currentIndex < 0 || nextIndex < 0 || nextIndex >= order.length) return;
+    [order[currentIndex], order[nextIndex]] = [order[nextIndex], order[currentIndex]];
+    updateUiSettings({ ...uiSettings, dashboardOrder: order });
+  };
   const selectedClient = clients.find(c => c.id === selectedClientId) || clients[0];
   const selectedCar = selectedClient?.cars.find(c => c.id === selectedCarId) || selectedClient?.cars[0];
   const filteredClients = useMemo(() => clients.filter(c => `${c.name} ${c.phone} ${c.cars.map(car => `${car.plate} ${car.brand} ${car.model}`).join(" ")}`.toLowerCase().includes(query.toLowerCase())), [clients, query]);
