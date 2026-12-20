@@ -215,11 +215,13 @@ export default function Home() {
       setClients(remoteClients);
       setAppointments(remoteAppointments);
       setStudioSettings(remoteStudioSettings);
-      setNeonColor(remoteNeonColor);\n    setUiSettings(remoteUiSettings);\n      setUiSettings(remoteUiSettings);
+      setNeonColor(remoteNeonColor);
+      setUiSettings(remoteUiSettings);
       localStorage.setItem("carstyling31-clients", JSON.stringify(remoteClients));
       localStorage.setItem("carstyling31-appointments", JSON.stringify(remoteAppointments));
       localStorage.setItem("carstyling31-studio", JSON.stringify(remoteStudioSettings));
-      localStorage.setItem("carstyling31-neon-color", remoteNeonColor);\n    localStorage.setItem("carstyling31-ui-settings", JSON.stringify(remoteUiSettings));\n      localStorage.setItem("carstyling31-ui-settings", JSON.stringify(remoteUiSettings));
+      localStorage.setItem("carstyling31-neon-color", remoteNeonColor);
+      localStorage.setItem("carstyling31-ui-settings", JSON.stringify(remoteUiSettings));
       if (rawRemoteClients.length !== remoteClients.length || remoteAppointments.length !== (cloudData.data.appointments as Appointment[]).length) {
         enqueueCloudSave({ clients: remoteClients, appointments: remoteAppointments, studioSettings: remoteStudioSettings, neonColor: remoteNeonColor, uiSettings: remoteUiSettings });
       } else if (pending) {
