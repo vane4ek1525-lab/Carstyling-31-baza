@@ -5,6 +5,7 @@ export type RemoteData = {
   appointments: any[];
   studioSettings: unknown | null;
   neonColor: string;
+  uiSettings?: Record<string, unknown> | null;
   updatedAt: string;
 };
 export type Payload = Omit<RemoteData, "updatedAt">;
@@ -158,6 +159,7 @@ function mergePayload(remote: RemoteData, local: Payload): Payload {
     appointments: mergeById(remote.appointments || [], local.appointments),
     studioSettings: local.studioSettings ?? remote.studioSettings ?? null,
     neonColor: local.neonColor || remote.neonColor,
+    uiSettings: local.uiSettings ?? remote.uiSettings ?? null,
   };
 }
 
