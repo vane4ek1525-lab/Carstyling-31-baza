@@ -59,8 +59,8 @@ type UiSettings = { backgroundImage: string; menuStyle: "standard" | "compact"; 
 const defaultUiSettings: UiSettings = { backgroundImage: "", menuStyle: "standard", navLabels: {}, navIcons: {}, dashboardOrder: ["stats", "overview", "analytics"], dashboardVisible: { stats: true, overview: true, analytics: true } };
 type PendingSync = { clients: Client[]; appointments: Appointment[]; studioSettings: StudioSettings | null; neonColor: string; uiSettings: UiSettings; baseVersion: string | null };
 const PENDING_SYNC_KEY = "carstyling31-pending-sync";
-function cloudDataFingerprint(data: { clients: unknown; appointments: unknown; studioSettings?: unknown; neonColor?: unknown }) {
-  return JSON.stringify({ clients: data.clients, appointments: data.appointments, studioSettings: data.studioSettings || null, neonColor: data.neonColor || "#69f4ed" });
+function cloudDataFingerprint(data: { clients: unknown; appointments: unknown; studioSettings?: unknown; neonColor?: unknown; uiSettings?: unknown }) {
+  return JSON.stringify({ clients: data.clients, appointments: data.appointments, studioSettings: data.studioSettings || null, neonColor: data.neonColor || "#69f4ed", uiSettings: data.uiSettings || defaultUiSettings });
 }
 function readPendingSync(): PendingSync | null {
   try {
@@ -207,7 +207,6 @@ export default function Home() {
       const remoteAppointments = pendingMatchesRemote ? pending!.appointments : pending ? mergeById(cleanRemoteAppointments, pending.appointments) : cleanRemoteAppointments;
       const remoteStudioSettings = pending?.studioSettings || (cloudData.data.studioSettings as StudioSettings | null) || defaultStudioSettings;
       const remoteNeonColor = pending?.neonColor || cloudData.data.neonColor || "#69f4ed";
-    const remoteUiSettings = pending?.uiSettings || (cloudData.data.uiSettings as UiSettings | null) || defaultUiSettings;
       const remoteUiSettings = pending?.uiSettings || (cloudData.data.uiSettings as UiSettings | null) || defaultUiSettings;
       appliedCloudVersion.current = version;
       appliedCloudFingerprint.current = fingerprint;
@@ -251,18 +250,21 @@ export default function Home() {
     const remoteAppointments = pendingMatchesRemote ? pending!.appointments : pending ? mergeById(cleanRemoteAppointments, pending.appointments) : cleanRemoteAppointments;
     const remoteStudioSettings = pending?.studioSettings || (cloudData.data.studioSettings as StudioSettings | null) || defaultStudioSettings;
     const remoteNeonColor = pending?.neonColor || cloudData.data.neonColor || "#69f4ed";
+    const remoteUiSettings = pending?.uiSettings || (cloudData.data.uiSettings as UiSettings | null) || defaultUiSettings;
     clientsRef.current = remoteClients;
     appointmentsRef.current = remoteAppointments;
     setClients(remoteClients);
     setAppointments(remoteAppointments);
     setStudioSettings(remoteStudioSettings);
     setNeonColor(remoteNeonColor);
+    setUiSettings(remoteUiSettings);
     localStorage.setItem("carstyling31-clients", JSON.stringify(remoteClients));
     localStorage.setItem("carstyling31-appointments", JSON.stringify(remoteAppointments));
     localStorage.setItem("carstyling31-studio", JSON.stringify(remoteStudioSettings));
     localStorage.setItem("carstyling31-neon-color", remoteNeonColor);
+    localStorage.setItem("carstyling31-ui-settings", JSON.stringify(remoteUiSettings));
     if (rawRemoteClients.length !== remoteClients.length || rawRemoteAppointments.length !== remoteAppointments.length || pending) {
-      enqueueCloudSave({ clients: remoteClients, appointments: remoteAppointments, studioSettings: remoteStudioSettings, neonColor: remoteNeonColor });
+      enqueueCloudSave({ clients: remoteClients, appointments: remoteAppointments, studioSettings: remoteStudioSettings, neonColor: remoteNeonColor, uiSettings: remoteUiSettings });
     }
   }, [cloudData.data, authQuery.data, cloudData.isSuccess]);
   useEffect(() => {
