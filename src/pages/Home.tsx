@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { trpc, useOnline, connectGithub, disconnectGithub, getRepoName } from "@/lib/trpc";
 import { applyNeon } from "@/lib/color";
 
@@ -439,7 +439,7 @@ function ModalContent({ modal, setModal, selectedClient, selectedCar, editingCli
     observer.observe(panel);
     return () => observer.disconnect();
   }, [geometryKey]);
-  const startModalDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+  const startModalDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest("button,input,select,textarea")) return;
     const panel = modalPanelRef.current;
     if (!panel) return;
