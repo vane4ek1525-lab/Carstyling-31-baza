@@ -6,6 +6,9 @@ const path = require("node:path");
 let server;
 let mainWindow;
 
+// A stable origin is required for Chromium localStorage to survive app restarts.
+const LOCAL_SERVER_PORT = 43131;
+
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -59,9 +62,8 @@ function startLocalServer() {
     });
 
     server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      resolve(`http://127.0.0.1:${address.port}/`);
+    server.listen(LOCAL_SERVER_PORT, "127.0.0.1", () => {
+      resolve(`http://127.0.0.1:${LOCAL_SERVER_PORT}/`);
     });
   });
 }
