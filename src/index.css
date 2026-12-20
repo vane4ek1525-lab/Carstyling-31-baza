@@ -188,3 +188,89 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
 .appointment-status-select{background:#101b24;border:1px solid #2a4356;color:#e6c275;border-radius:5px;padding:6px 7px;font-size:10px;min-width:116px}.appointment-status-select:focus{outline:0;border-color:#4aa8e8;box-shadow:0 0 0 2px #1479d222}
 
 @media(max-width:760px){.modal{resize:none!important;min-width:0;max-width:calc(100vw - 20px);width:100%!important;max-height:calc(100vh - 24px)}.modal-backdrop{padding:10px}}
+
+
+/* Interface customization */
+.dashboard-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.dashboard-layout > .dashboard-block { min-width: 0; }
+.custom-nav-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex: 0 0 18px;
+}
+.menu-compact .nav-item {
+  min-height: 38px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font-size: 12px;
+}
+.ui-customizer {
+  display: grid;
+  gap: 14px;
+  margin: 22px 0;
+  padding: 18px;
+  border: 1px solid var(--border, rgba(255,255,255,.1));
+  border-radius: 14px;
+  background: rgba(255,255,255,.025);
+}
+.ui-customizer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.ui-customizer-head > div,
+.ui-customizer-head strong,
+.ui-customizer-head span {
+  display: block;
+}
+.ui-customizer-head strong { font-size: 15px; }
+.ui-customizer-head span,
+.ui-customizer-note {
+  margin-top: 5px;
+  color: var(--muted, #9299a5);
+  font-size: 12px;
+}
+.ui-customizer-subhead {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.ui-menu-editor {
+  display: grid;
+  grid-template-columns: minmax(110px, .7fr) minmax(130px, 1fr) minmax(160px, 1.3fr);
+  gap: 9px;
+  align-items: center;
+}
+.ui-menu-editor strong { font-size: 12px; }
+.ui-menu-editor input,
+.ui-customizer > label input,
+.ui-customizer > label select {
+  min-width: 0;
+  width: 100%;
+}
+.ui-order-editor {
+  display: grid;
+  gap: 7px;
+}
+.ui-order-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255,255,255,.07);
+}
+.ui-order-row > div {
+  display: flex;
+  gap: 6px;
+}
+@media (max-width: 720px) {
+  .ui-customizer-head { flex-direction: column; }
+  .ui-menu-editor { grid-template-columns: 1fr; }
+}
