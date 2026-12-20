@@ -5,7 +5,7 @@ export type RemoteData = {
   appointments: any[];
   studioSettings: unknown | null;
   neonColor: string;
-  uiSettings?: Record<string, unknown> | null;
+  uiSettings?: unknown | null;
   updatedAt: string;
 };
 export type Payload = Omit<RemoteData, "updatedAt">;
