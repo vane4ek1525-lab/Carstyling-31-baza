@@ -517,6 +517,7 @@ function DamageMap({ marks, setMarks, activeType, setActiveType }: { marks: Dama
 }
 
 function ModalContent({ modal, setModal, selectedClient, selectedCar, editingClientId, editingCarId, clients, addClient, editClient, addOrEditCar, addWork, addAppointment, openEditClient, openEditCar, deleteClient, openCar, openWork, updateWorkStatus, deleteWork, selectCar, workPrices, setWorkPrices, workCosts, setWorkCosts, customServiceNames, setCustomServiceNames, serviceCategory, setServiceCategory, carPhoto, setCarPhoto, workClientId, setWorkClientId, workCarId, setWorkCarId, workNewClient, setWorkNewClient, damageMarks, setDamageMarks, damageType, setDamageType, appointmentClientId, setAppointmentClientId, appointmentCarId, setAppointmentCarId, appointmentNewClient, setAppointmentNewClient, appointmentService, setAppointmentService, appointmentCustomService, setAppointmentCustomService, appointmentPrice, setAppointmentPrice, appointmentServicePrices, setAppointmentServicePrices, appointmentServiceCosts, setAppointmentServiceCosts, appointmentCustomServiceNames, setAppointmentCustomServiceNames }: any) {
+  useEffect(() => { if (modal === "work") { setDamageMarks([]); setDamageType("dent"); } }, [modal]);
   const geometryKey = `carstyling31-modal-geometry:${modal || "default"}`;
   const [modalGeometry, setModalGeometry] = useState<{ width?: number; height?: number; left?: number; top?: number }>(() => {
     try { return JSON.parse(localStorage.getItem(geometryKey) || "null") || {}; } catch { return {}; }
