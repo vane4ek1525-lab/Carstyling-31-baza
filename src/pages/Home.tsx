@@ -474,30 +474,30 @@ function DamageHistory({ marks }: { marks: DamageMark[] }) {
       <div className="damage-map-canvas">
         <svg viewBox={viewBox} role="img" aria-label={`Карта повреждений автомобиля: ${views.find(item => item.id === view)?.label}`}>
           {top ? <g stroke="#91a9bb" strokeWidth="1.15" strokeLinejoin="round">
-            <path d="M50 3 C39 3 33 7 30 15 L25 31 L20 47 Q15 53 15 64 L15 132 Q15 143 20 151 L26 167 Q31 177 50 177 Q69 177 74 167 L80 151 Q85 143 85 132 L85 64 Q85 53 80 47 L75 31 L70 15 C67 7 61 3 50 3Z" fill="#263746" />
-            <path d="M31 15 Q50 9 69 15 L73 30 Q50 35 27 30Z" fill="#354b5d" stroke="#a8bac7" />
-            <path d="M27 33 Q50 38 73 33 L77 49 Q75 55 70 59 L30 59 Q25 55 23 49Z" fill="#10202d" stroke="#648096" />
-            <path d="M30 63 Q50 60 70 63 L72 112 Q50 116 28 112Z" fill="#152b3b" stroke="#7892a6" />
-            <path d="M28 116 Q50 120 72 116 L70 137 Q50 143 30 137Z" fill="#10202d" stroke="#648096" />
-            <path d="M30 142 Q50 147 70 142 L73 160 Q50 169 27 160Z" fill="#354b5d" stroke="#a8bac7" />
+            <path d="M50 3 L34 5 Q28 7 26 16 L20 35 L17 48 Q13 54 13 65 L13 130 Q13 141 18 149 L24 166 Q29 176 50 177 Q71 176 76 166 L82 149 Q87 141 87 130 L87 65 Q87 54 83 48 L80 35 L74 16 Q72 7 66 5Z" fill="#263746" />
+            <path d="M29 16 L71 16 L76 34 Q50 38 24 34Z" fill="#354b5d" stroke="#a8bac7" />
+            <path d="M24 37 Q50 41 76 37 L73 53 L67 59 L33 59 L27 53Z" fill="#10202d" stroke="#648096" />
+            <path d="M30 62 L70 62 L73 113 L27 113Z" fill="#152b3b" stroke="#7892a6" />
+            <path d="M27 117 L73 117 L76 140 Q50 146 24 140Z" fill="#10202d" stroke="#648096" />
+            <path d="M24 145 Q50 151 76 145 L73 163 Q50 171 27 163Z" fill="#354b5d" stroke="#a8bac7" />
             <path d="M25 60 L75 60 M25 113 L75 113" fill="none" stroke="#8ba4b8" strokeWidth=".8" />
             <path d="M17 45 L24 47 M83 45 L76 47 M17 136 L24 134 M83 136 L76 134" fill="none" stroke="#c2d1dc" strokeWidth="2.2" strokeLinecap="round" />
             <path d="M27 43 L21 40 L18 44 L24 50 M73 43 L79 40 L82 44 L76 50" fill="#425b6d" stroke="#a8bac7" />
             <path d="M16 53 Q11 53 11 60 L11 73 Q11 77 16 77 L19 75 L19 56Z M84 53 Q89 53 89 60 L89 73 Q89 77 84 77 L81 75 L81 56Z M16 119 Q11 119 11 126 L11 139 Q11 143 16 143 L19 140 L19 122Z M84 119 Q89 119 89 126 L89 139 Q89 143 84 143 L81 140 L81 122Z" fill="#101820" stroke="#73899a" />
           </g> : side ? <g transform={view === "right" ? "translate(180 0) scale(-1 1)" : undefined} stroke="#9bb1c2" strokeWidth="1.2" strokeLinejoin="round">
-            <path d="M8 70 L15 59 L29 55 L43 34 Q49 27 61 26 L112 26 Q124 27 132 38 L148 55 L164 60 L172 70 L171 82 Q169 88 160 88 L20 88 Q10 87 8 80Z" fill="#263746"/>
-            <path d="M42 54 L54 34 Q57 30 64 30 L82 30 L82 54Z" fill="#10202d"/>
-            <path d="M88 30 L111 30 Q119 31 125 40 L136 54 L88 54Z" fill="#10202d"/>
-            <path d="M12 69 L168 69 M84 28 L84 85 M38 56 L38 68 M137 56 L137 68" fill="none" stroke="#718da2"/>
+            <path d="M7 72 L14 61 L30 57 L42 39 Q48 30 62 29 L111 29 Q125 30 135 41 L150 57 L166 61 L173 72 L171 82 Q168 88 157 88 L23 88 Q11 88 8 81Z" fill="#263746"/>
+            <path d="M43 54 L55 36 Q59 32 66 32 L82 32 L82 54Z" fill="#10202d"/>
+            <path d="M88 32 L109 32 Q120 33 127 43 L138 54 L88 54Z" fill="#10202d"/>
+            <path d="M10 69 L170 69 M84 30 L84 85 M39 56 L39 68 M139 56 L139 68" fill="none" stroke="#718da2"/>
             <path d="M18 77 Q18 61 34 61 Q50 61 50 77 Q50 91 34 91 Q18 91 18 77Z M130 77 Q130 61 146 61 Q162 61 162 77 Q162 91 146 91 Q130 91 130 77Z" fill="#101820" stroke="#8299aa"/>
             <path d="M24 77 Q24 67 34 67 Q44 67 44 77 Q44 85 34 85 Q24 85 24 77Z M136 77 Q136 67 146 67 Q156 67 156 77 Q156 85 146 85 Q136 85 136 77Z" fill="#354b5d"/>
             <path d="M9 65 L18 64 M162 64 L171 66" stroke="#dce8ef" strokeWidth="2.5"/>
           </g> : <g stroke="#9bb1c2" strokeWidth="1.2" strokeLinejoin="round">
-            <path d={view === "front" ? "M25 82 L27 48 Q31 20 52 14 L128 14 Q149 20 153 48 L155 82 Q150 91 137 92 L43 92 Q30 91 25 82Z" : "M25 18 Q30 9 43 8 L137 8 Q150 9 155 18 L153 55 Q149 82 128 87 L52 87 Q31 82 27 55Z"} fill="#263746"/>
-            <path d={view === "front" ? "M39 48 Q42 25 58 22 L122 22 Q138 25 141 48Z" : "M39 53 Q42 76 58 79 L122 79 Q138 76 141 53Z"} fill="#10202d"/>
-            <path d={view === "front" ? "M28 58 L48 55 L50 73 L29 77Z M152 58 L132 55 L130 73 L151 77Z" : "M28 28 L48 31 L50 16 L29 13Z M152 28 L132 31 L130 16 L151 13Z"} fill="#d7e8ef" stroke="#9bb1c2"/>
-            <path d={view === "front" ? "M55 76 L125 76 L119 85 L61 85Z" : "M55 24 L125 24 L119 15 L61 15Z"} fill="#101820"/>
-            <path d="M75 58 L105 58 M75 63 L105 63" stroke="#8ca4b6" strokeWidth="2"/>
+            <path d={view === "front" ? "M22 82 L25 48 Q29 19 49 14 L131 14 Q151 19 155 48 L158 82 Q153 92 139 93 L41 93 Q27 92 22 82Z" : "M22 18 Q27 8 41 7 L139 7 Q153 8 158 18 L155 55 Q151 82 131 88 L49 88 Q29 82 25 55Z"} fill="#263746"/>
+            <path d={view === "front" ? "M38 48 Q41 25 58 21 L122 21 Q139 25 142 48Z" : "M38 53 Q41 77 58 80 L122 80 Q139 77 142 53Z"} fill="#10202d"/>
+            <path d={view === "front" ? "M25 55 L48 52 L54 65 L29 74Z M155 55 L132 52 L126 65 L151 74Z" : "M25 29 L49 32 L54 18 L29 12Z M155 29 L131 32 L126 18 L151 12Z"} fill="#d7e8ef" stroke="#9bb1c2"/>
+            <path d={view === "front" ? "M51 76 L129 76 L121 87 L59 87Z" : "M51 24 L129 24 L121 13 L59 13Z"} fill="#101820"/>
+            <path d="M72 62 L108 62 M72 66 L108 66" stroke="#8ca4b6" strokeWidth="2"/>
           </g>}
           {visible.map((mark, index) => <g key={index}><circle cx={mark.x} cy={mark.y} r={top ? 4.1 : 4.5} fill={colors[mark.type]} stroke="#fff" strokeWidth="1.2"/><text x={mark.x} y={mark.y + 1.15} textAnchor="middle" fontSize={top ? "3.1" : "4"} fontWeight="700" fill="#101820">{index + 1}</text></g>)}
         </svg>
@@ -574,29 +574,29 @@ function DamageMap({ marks, setMarks, activeType, setActiveType }: { marks: Dama
     <div className="damage-map-canvas">
       <svg viewBox={viewBox} role="img" aria-label={`Автомобиль, вид ${views.find(item => item.id === view)?.label}. Нажмите на место повреждения`} onPointerDown={addMark}>
         {top ? <g stroke="#91a9bb" strokeWidth="1.15" strokeLinejoin="round">
-          <path d="M50 3 C39 3 33 7 30 15 L25 31 L20 47 Q15 53 15 64 L15 132 Q15 143 20 151 L26 167 Q31 177 50 177 Q69 177 74 167 L80 151 Q85 143 85 132 L85 64 Q85 53 80 47 L75 31 L70 15 C67 7 61 3 50 3Z" fill="#263746" />
-          <path d="M31 15 Q50 9 69 15 L73 30 Q50 35 27 30Z" fill="#354b5d" stroke="#a8bac7" />
-          <path d="M27 33 Q50 38 73 33 L77 49 Q75 55 70 59 L30 59 Q25 55 23 49Z" fill="#10202d" stroke="#648096" />
-          <path d="M30 63 Q50 60 70 63 L72 112 Q50 116 28 112Z" fill="#152b3b" stroke="#7892a6" />
-          <path d="M28 116 Q50 120 72 116 L70 137 Q50 143 30 137Z" fill="#10202d" stroke="#648096" />
-          <path d="M30 142 Q50 147 70 142 L73 160 Q50 169 27 160Z" fill="#354b5d" stroke="#a8bac7" />
+          <path d="M50 3 L34 5 Q28 7 26 16 L20 35 L17 48 Q13 54 13 65 L13 130 Q13 141 18 149 L24 166 Q29 176 50 177 Q71 176 76 166 L82 149 Q87 141 87 130 L87 65 Q87 54 83 48 L80 35 L74 16 Q72 7 66 5Z" fill="#263746" />
+          <path d="M29 16 L71 16 L76 34 Q50 38 24 34Z" fill="#354b5d" stroke="#a8bac7" />
+          <path d="M24 37 Q50 41 76 37 L73 53 L67 59 L33 59 L27 53Z" fill="#10202d" stroke="#648096" />
+          <path d="M30 62 L70 62 L73 113 L27 113Z" fill="#152b3b" stroke="#7892a6" />
+          <path d="M27 117 L73 117 L76 140 Q50 146 24 140Z" fill="#10202d" stroke="#648096" />
+          <path d="M24 145 Q50 151 76 145 L73 163 Q50 171 27 163Z" fill="#354b5d" stroke="#a8bac7" />
           <path d="M25 60 L75 60 M25 113 L75 113" fill="none" stroke="#8ba4b8" strokeWidth=".8" />
           <path d="M17 45 L24 47 M83 45 L76 47 M17 136 L24 134 M83 136 L76 134" fill="none" stroke="#c2d1dc" strokeWidth="2.2" strokeLinecap="round" />
           <path d="M27 43 L21 40 L18 44 L24 50 M73 43 L79 40 L82 44 L76 50" fill="#425b6d" stroke="#a8bac7" />
           <path d="M16 53 Q11 53 11 60 L11 73 Q11 77 16 77 L19 75 L19 56Z M84 53 Q89 53 89 60 L89 73 Q89 77 84 77 L81 75 L81 56Z M16 119 Q11 119 11 126 L11 139 Q11 143 16 143 L19 140 L19 122Z M84 119 Q89 119 89 126 L89 139 Q89 143 84 143 L81 140 L81 122Z" fill="#101820" stroke="#73899a" />
         </g> : side ? <g transform={view === "right" ? "translate(180 0) scale(-1 1)" : undefined} stroke="#9bb1c2" strokeWidth="1.2" strokeLinejoin="round">
-          <path d="M8 70 L15 59 L29 55 L43 34 Q49 27 61 26 L112 26 Q124 27 132 38 L148 55 L164 60 L172 70 L171 82 Q169 88 160 88 L20 88 Q10 87 8 80Z" fill="#263746"/>
-          <path d="M42 54 L54 34 Q57 30 64 30 L82 30 L82 54Z M88 30 L111 30 Q119 31 125 40 L136 54 L88 54Z" fill="#10202d"/>
-          <path d="M12 69 L168 69 M84 28 L84 85 M38 56 L38 68 M137 56 L137 68" fill="none" stroke="#718da2"/>
+          <path d="M7 72 L14 61 L30 57 L42 39 Q48 30 62 29 L111 29 Q125 30 135 41 L150 57 L166 61 L173 72 L171 82 Q168 88 157 88 L23 88 Q11 88 8 81Z" fill="#263746"/>
+          <path d="M43 54 L55 36 Q59 32 66 32 L82 32 L82 54Z M88 32 L109 32 Q120 33 127 43 L138 54 L88 54Z" fill="#10202d"/>
+          <path d="M10 69 L170 69 M84 30 L84 85 M39 56 L39 68 M139 56 L139 68" fill="none" stroke="#718da2"/>
           <path d="M18 77 Q18 61 34 61 Q50 61 50 77 Q50 91 34 91 Q18 91 18 77Z M130 77 Q130 61 146 61 Q162 61 162 77 Q162 91 146 91 Q130 91 130 77Z" fill="#101820" stroke="#8299aa"/>
           <path d="M24 77 Q24 67 34 67 Q44 67 44 77 Q44 85 34 85 Q24 85 24 77Z M136 77 Q136 67 146 67 Q156 67 156 77 Q156 85 146 85 Q136 85 136 77Z" fill="#354b5d"/>
           <path d="M9 65 L18 64 M162 64 L171 66" stroke="#dce8ef" strokeWidth="2.5"/>
         </g> : <g stroke="#9bb1c2" strokeWidth="1.2" strokeLinejoin="round">
-          <path d={view === "front" ? "M25 82 L27 48 Q31 20 52 14 L128 14 Q149 20 153 48 L155 82 Q150 91 137 92 L43 92 Q30 91 25 82Z" : "M25 18 Q30 9 43 8 L137 8 Q150 9 155 18 L153 55 Q149 82 128 87 L52 87 Q31 82 27 55Z"} fill="#263746"/>
-          <path d={view === "front" ? "M39 48 Q42 25 58 22 L122 22 Q138 25 141 48Z" : "M39 53 Q42 76 58 79 L122 79 Q138 76 141 53Z"} fill="#10202d"/>
-          <path d={view === "front" ? "M28 58 L48 55 L50 73 L29 77Z M152 58 L132 55 L130 73 L151 77Z" : "M28 28 L48 31 L50 16 L29 13Z M152 28 L132 31 L130 16 L151 13Z"} fill="#d7e8ef" stroke="#9bb1c2"/>
-          <path d={view === "front" ? "M55 76 L125 76 L119 85 L61 85Z" : "M55 24 L125 24 L119 15 L61 15Z"} fill="#101820"/>
-          <path d="M75 58 L105 58 M75 63 L105 63" stroke="#8ca4b6" strokeWidth="2"/>
+          <path d={view === "front" ? "M22 82 L25 48 Q29 19 49 14 L131 14 Q151 19 155 48 L158 82 Q153 92 139 93 L41 93 Q27 92 22 82Z" : "M22 18 Q27 8 41 7 L139 7 Q153 8 158 18 L155 55 Q151 82 131 88 L49 88 Q29 82 25 55Z"} fill="#263746"/>
+          <path d={view === "front" ? "M38 48 Q41 25 58 21 L122 21 Q139 25 142 48Z" : "M38 53 Q41 77 58 80 L122 80 Q139 77 142 53Z"} fill="#10202d"/>
+          <path d={view === "front" ? "M25 55 L48 52 L54 65 L29 74Z M155 55 L132 52 L126 65 L151 74Z" : "M25 29 L49 32 L54 18 L29 12Z M155 29 L131 32 L126 18 L151 12Z"} fill="#d7e8ef" stroke="#9bb1c2"/>
+          <path d={view === "front" ? "M51 76 L129 76 L121 87 L59 87Z" : "M51 24 L129 24 L121 13 L59 13Z"} fill="#101820"/>
+          <path d="M72 62 L108 62 M72 66 L108 66" stroke="#8ca4b6" strokeWidth="2"/>
         </g>}
         {visible.map((mark, index) => <g key={index} onPointerDown={event => { event.stopPropagation(); setMarks(marks.filter((_, markIndex) => markIndex !== mark.sourceIndex)); }} style={{ cursor: "pointer" }}><circle cx={mark.x} cy={mark.y} r={top ? 4.2 : 4.5} fill={damageTypes.find(item => item.id === mark.type)?.color || activeColor} stroke="#fff" strokeWidth="1.3"/><circle cx={mark.x} cy={mark.y} r="1.1" fill="#fff"/><text x={mark.x} y={mark.y + 1.15} textAnchor="middle" fontSize={top ? "3.1" : "3.5"} fontWeight="700" fill="#101820">{index + 1}</text></g>)}
       </svg>
