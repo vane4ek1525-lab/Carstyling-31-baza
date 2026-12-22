@@ -8,7 +8,8 @@ import { Search, Plus, CarFront, Users, ClipboardList, Settings, MoreHorizontal,
 type WorkStatus = "Запланировано" | "В работе" | "Выполнено" | "Отменено";
 type ServiceCategory = { name: string; items: string[] };
 type DamageType = "dent" | "chip" | "deepScratch" | "lightScratch";
-type DamageMark = { x: number; y: number; type: DamageType };
+type DamageView = "top" | "left" | "right" | "front" | "rear";
+type DamageMark = { x: number; y: number; type: DamageType; view?: DamageView };
 type Work = { id: number; date: string; time?: string; status?: WorkStatus; damageMarks?: DamageMark[]; services: { name: string; category: string; price: number; cost?: number }[]; note: string };
 type Car = { id: number; plate: string; brand: string; model: string; photo?: string; works: Work[] };
 type Client = { id: number; name: string; phone: string; cars: Car[] };
@@ -455,35 +456,55 @@ function SpendingAnalytics({ clients }: { clients: Client[] }) {
 
 function DamageHistory({ marks }: { marks: DamageMark[] }) {
   const [expanded, setExpanded] = useState(false);
+  const [view, setView] = useState<DamageView>("top");
   const labels: Record<DamageType, string> = { dent: "Вмятина", chip: "Скол", deepScratch: "Глубокая царапина", lightScratch: "Лёгкая царапина" };
   const colors: Record<DamageType, string> = { dent: "#ef4444", chip: "#facc15", deepScratch: "#a855f7", lightScratch: "#22c55e" };
+  const views: { id: DamageView; label: string }[] = [{ id: "top", label: "Сверху" }, { id: "left", label: "Левый бок" }, { id: "right", label: "Правый бок" }, { id: "front", label: "Спереди" }, { id: "rear", label: "Сзади" }];
+  const visible = marks.map(mark => ({ ...mark, view: mark.view || "top" })).filter(mark => mark.view === view);
+  const top = view === "top";
+  const side = view === "left" || view === "right";
+  const viewBox = top ? "0 0 100 180" : "0 0 180 100";
   return <section className="damage-history-view">
     <div className="damage-history-toolbar">
       <div className="damage-history-summary">Повреждения: <b>{marks.length}</b> <span>{marks.map((mark, index) => <i key={index} style={{ background: colors[mark.type] }} />)}</span></div>
       <button type="button" className="outline-btn damage-history-toggle" onClick={() => setExpanded(value => !value)}>{expanded ? "Скрыть карту" : "Посмотреть карту"}</button>
     </div>
     {expanded && <div className="damage-map-preview">
+      <div className="damage-map-views">{views.map(item => <button type="button" key={item.id} className={view === item.id ? "active" : ""} onClick={() => setView(item.id)}>{item.label}</button>)}</div>
       <div className="damage-map-canvas">
-        <svg viewBox="0 0 100 180" role="img" aria-label="Карта повреждений автомобиля, вид сверху">
-          <g stroke="#91a9bb" strokeWidth="1.15" strokeLinejoin="round">
-          <path d="M50 3 C39 3 33 7 30 15 L25 31 L20 47 Q15 53 15 64 L15 132 Q15 143 20 151 L26 167 Q31 177 50 177 Q69 177 74 167 L80 151 Q85 143 85 132 L85 64 Q85 53 80 47 L75 31 L70 15 C67 7 61 3 50 3Z" fill="#263746" />
-          <path d="M31 15 Q50 9 69 15 L73 30 Q50 35 27 30Z" fill="#354b5d" stroke="#a8bac7" />
-          <path d="M27 33 Q50 38 73 33 L77 49 Q75 55 70 59 L30 59 Q25 55 23 49Z" fill="#10202d" stroke="#648096" />
-          <path d="M30 63 Q50 60 70 63 L72 112 Q50 116 28 112Z" fill="#152b3b" stroke="#7892a6" />
-          <path d="M28 116 Q50 120 72 116 L70 137 Q50 143 30 137Z" fill="#10202d" stroke="#648096" />
-          <path d="M30 142 Q50 147 70 142 L73 160 Q50 169 27 160Z" fill="#354b5d" stroke="#a8bac7" />
-          <path d="M25 60 L75 60 M25 113 L75 113" fill="none" stroke="#8ba4b8" strokeWidth=".8" />
-          <path d="M17 45 L24 47 M83 45 L76 47 M17 136 L24 134 M83 136 L76 134" fill="none" stroke="#c2d1dc" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M27 43 L21 40 L18 44 L24 50 M73 43 L79 40 L82 44 L76 50" fill="#425b6d" stroke="#a8bac7" />
-          <path d="M16 53 Q11 53 11 60 L11 73 Q11 77 16 77 L19 75 L19 56Z M84 53 Q89 53 89 60 L89 73 Q89 77 84 77 L81 75 L81 56Z M16 119 Q11 119 11 126 L11 139 Q11 143 16 143 L19 140 L19 122Z M84 119 Q89 119 89 126 L89 139 Q89 143 84 143 L81 140 L81 122Z" fill="#101820" stroke="#73899a" />
-          <path d="M34 7 Q50 4 66 7 M34 173 Q50 176 66 173" fill="none" stroke="#d5e4ed" strokeWidth="1.3" />
-        </g>
-          {marks.map((mark, index) => <g key={index}><circle cx={mark.x} cy={mark.y} r="4.1" fill={colors[mark.type]} stroke="#fff" strokeWidth="1.2" /><circle cx={mark.x} cy={mark.y} r="1.05" fill="#fff" /><text x={mark.x} y={mark.y + 1.15} textAnchor="middle" fontSize="3.1" fontWeight="700" fill="#101820">{index + 1}</text></g>)}
+        <svg viewBox={viewBox} role="img" aria-label={`Карта повреждений автомобиля: ${views.find(item => item.id === view)?.label}`}>
+          {top ? <g stroke="#91a9bb" strokeWidth="1.15" strokeLinejoin="round">
+            <path d="M50 3 C39 3 33 7 30 15 L25 31 L20 47 Q15 53 15 64 L15 132 Q15 143 20 151 L26 167 Q31 177 50 177 Q69 177 74 167 L80 151 Q85 143 85 132 L85 64 Q85 53 80 47 L75 31 L70 15 C67 7 61 3 50 3Z" fill="#263746" />
+            <path d="M31 15 Q50 9 69 15 L73 30 Q50 35 27 30Z" fill="#354b5d" stroke="#a8bac7" />
+            <path d="M27 33 Q50 38 73 33 L77 49 Q75 55 70 59 L30 59 Q25 55 23 49Z" fill="#10202d" stroke="#648096" />
+            <path d="M30 63 Q50 60 70 63 L72 112 Q50 116 28 112Z" fill="#152b3b" stroke="#7892a6" />
+            <path d="M28 116 Q50 120 72 116 L70 137 Q50 143 30 137Z" fill="#10202d" stroke="#648096" />
+            <path d="M30 142 Q50 147 70 142 L73 160 Q50 169 27 160Z" fill="#354b5d" stroke="#a8bac7" />
+            <path d="M25 60 L75 60 M25 113 L75 113" fill="none" stroke="#8ba4b8" strokeWidth=".8" />
+            <path d="M17 45 L24 47 M83 45 L76 47 M17 136 L24 134 M83 136 L76 134" fill="none" stroke="#c2d1dc" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M27 43 L21 40 L18 44 L24 50 M73 43 L79 40 L82 44 L76 50" fill="#425b6d" stroke="#a8bac7" />
+            <path d="M16 53 Q11 53 11 60 L11 73 Q11 77 16 77 L19 75 L19 56Z M84 53 Q89 53 89 60 L89 73 Q89 77 84 77 L81 75 L81 56Z M16 119 Q11 119 11 126 L11 139 Q11 143 16 143 L19 140 L19 122Z M84 119 Q89 119 89 126 L89 139 Q89 143 84 143 L81 140 L81 122Z" fill="#101820" stroke="#73899a" />
+          </g> : side ? <g transform={view === "right" ? "translate(180 0) scale(-1 1)" : undefined} stroke="#9bb1c2" strokeWidth="1.2" strokeLinejoin="round">
+            <path d="M8 70 L15 59 L29 55 L43 34 Q49 27 61 26 L112 26 Q124 27 132 38 L148 55 L164 60 L172 70 L171 82 Q169 88 160 88 L20 88 Q10 87 8 80Z" fill="#263746"/>
+            <path d="M42 54 L54 34 Q57 30 64 30 L82 30 L82 54Z" fill="#10202d"/>
+            <path d="M88 30 L111 30 Q119 31 125 40 L136 54 L88 54Z" fill="#10202d"/>
+            <path d="M12 69 L168 69 M84 28 L84 85 M38 56 L38 68 M137 56 L137 68" fill="none" stroke="#718da2"/>
+            <path d="M18 77 Q18 61 34 61 Q50 61 50 77 Q50 91 34 91 Q18 91 18 77Z M130 77 Q130 61 146 61 Q162 61 162 77 Q162 91 146 91 Q130 91 130 77Z" fill="#101820" stroke="#8299aa"/>
+            <path d="M24 77 Q24 67 34 67 Q44 67 44 77 Q44 85 34 85 Q24 85 24 77Z M136 77 Q136 67 146 67 Q156 67 156 77 Q156 85 146 85 Q136 85 136 77Z" fill="#354b5d"/>
+            <path d="M9 65 L18 64 M162 64 L171 66" stroke="#dce8ef" strokeWidth="2.5"/>
+          </g> : <g stroke="#9bb1c2" strokeWidth="1.2" strokeLinejoin="round">
+            <path d={view === "front" ? "M25 82 L27 48 Q31 20 52 14 L128 14 Q149 20 153 48 L155 82 Q150 91 137 92 L43 92 Q30 91 25 82Z" : "M25 18 Q30 9 43 8 L137 8 Q150 9 155 18 L153 55 Q149 82 128 87 L52 87 Q31 82 27 55Z"} fill="#263746"/>
+            <path d={view === "front" ? "M39 48 Q42 25 58 22 L122 22 Q138 25 141 48Z" : "M39 53 Q42 76 58 79 L122 79 Q138 76 141 53Z"} fill="#10202d"/>
+            <path d={view === "front" ? "M28 58 L48 55 L50 73 L29 77Z M152 58 L132 55 L130 73 L151 77Z" : "M28 28 L48 31 L50 16 L29 13Z M152 28 L132 31 L130 16 L151 13Z"} fill="#d7e8ef" stroke="#9bb1c2"/>
+            <path d={view === "front" ? "M55 76 L125 76 L119 85 L61 85Z" : "M55 24 L125 24 L119 15 L61 15Z"} fill="#101820"/>
+            <path d="M75 58 L105 58 M75 63 L105 63" stroke="#8ca4b6" strokeWidth="2"/>
+          </g>}
+          {visible.map((mark, index) => <g key={index}><circle cx={mark.x} cy={mark.y} r={top ? 4.1 : 4.5} fill={colors[mark.type]} stroke="#fff" strokeWidth="1.2"/><text x={mark.x} y={mark.y + 1.15} textAnchor="middle" fontSize={top ? "3.1" : "4"} fontWeight="700" fill="#101820">{index + 1}</text></g>)}
         </svg>
-        <span className="damage-map-hint">Седан · вид сверху · точки показывают места повреждений</span>
+        <span className="damage-map-hint">{views.find(item => item.id === view)?.label} · {visible.length} отметок</span>
       </div>
       <div className="damage-preview-legend">{(Object.keys(labels) as DamageType[]).map(type => <span key={type}><i style={{ background: colors[type] }} />{labels[type]}</span>)}</div>
-      <ol className="damage-preview-points">{marks.map((mark, index) => <li key={index}><i style={{ background: colors[mark.type] }} /><b>Точка {index + 1}:</b> {labels[mark.type]} <small>({Math.round(mark.x)}, {Math.round(mark.y)})</small></li>)}</ol>
+      <ol className="damage-preview-points">{marks.map((mark, index) => <li key={index}><i style={{ background: colors[mark.type] }} /><b>Точка {index + 1}:</b> {labels[mark.type]} · {views.find(item => item.id === (mark.view || "top"))?.label} <small>({Math.round(mark.x)}, {Math.round(mark.y)})</small></li>)}</ol>
     </div>}
   </section>;
 }
@@ -525,19 +546,34 @@ function FinanceModal({ month, setMonth, records, onClose }: { month: string; se
 }
 
 function DamageMap({ marks, setMarks, activeType, setActiveType }: { marks: DamageMark[]; setMarks: (marks: DamageMark[]) => void; activeType: DamageType; setActiveType: (type: DamageType) => void }) {
+  const [view, setView] = useState<DamageView>("top");
   const damageTypes: { id: DamageType; label: string; color: string }[] = [
     { id: "dent", label: "Вмятина", color: "#ef4444" },
     { id: "chip", label: "Скол", color: "#facc15" },
     { id: "deepScratch", label: "Глубокая царапина", color: "#a855f7" },
     { id: "lightScratch", label: "Лёгкая царапина", color: "#22c55e" },
   ];
+  const views: { id: DamageView; label: string }[] = [{ id: "top", label: "Сверху" }, { id: "left", label: "Левый бок" }, { id: "right", label: "Правый бок" }, { id: "front", label: "Спереди" }, { id: "rear", label: "Сзади" }];
   const activeColor = damageTypes.find(item => item.id === activeType)?.color || "#ef4444";
+  const top = view === "top";
+  const side = view === "left" || view === "right";
+  const viewBox = top ? "0 0 100 180" : "0 0 180 100";
+  const visible = marks.map(mark => ({ ...mark, view: mark.view || "top" })).filter(mark => mark.view === view);
+  const addMark = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const width = top ? 100 : 180;
+    const height = top ? 180 : 100;
+    const x = Math.max(2, Math.min(width - 2, ((event.clientX - rect.left) / rect.width) * width));
+    const y = Math.max(2, Math.min(height - 2, ((event.clientY - rect.top) / rect.height) * height));
+    setMarks([...marks, { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, type: activeType, view }]);
+  };
   return <section className="damage-map-section">
-    <div className="damage-map-heading"><div><strong>Интерактивная карта кузова</strong><span>Выберите тип повреждения и нажмите на нужное место автомобиля</span></div><b>{marks.length} точек</b></div>
+    <div className="damage-map-heading"><div><strong>Интерактивная карта кузова</strong><span>Выберите ракурс и тип повреждения, затем нажмите на нужную панель</span></div><b>{marks.length} точек</b></div>
     <div className="damage-map-types">{damageTypes.map(item => <button key={item.id} type="button" className={activeType === item.id ? "active" : ""} onClick={() => setActiveType(item.id)}><i style={{ background: item.color }} />{item.label}</button>)}</div>
+    <div className="damage-map-views">{views.map(item => <button key={item.id} type="button" className={view === item.id ? "active" : ""} onClick={() => setView(item.id)}>{item.label}</button>)}</div>
     <div className="damage-map-canvas">
-      <svg viewBox="0 0 100 180" role="img" aria-label="Вид автомобиля сверху. Нажмите на место повреждения" onClick={event => { if (event.target === event.currentTarget) return; const rect = event.currentTarget.getBoundingClientRect(); const x = Math.max(3, Math.min(97, ((event.clientX - rect.left) / rect.width) * 100)); const y = Math.max(3, Math.min(177, ((event.clientY - rect.top) / rect.height) * 180)); setMarks([...marks, { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, type: activeType }]); }}>
-        <g stroke="#91a9bb" strokeWidth="1.15" strokeLinejoin="round">
+      <svg viewBox={viewBox} role="img" aria-label={`Автомобиль, вид ${views.find(item => item.id === view)?.label}. Нажмите на место повреждения`} onPointerDown={addMark}>
+        {top ? <g stroke="#91a9bb" strokeWidth="1.15" strokeLinejoin="round">
           <path d="M50 3 C39 3 33 7 30 15 L25 31 L20 47 Q15 53 15 64 L15 132 Q15 143 20 151 L26 167 Q31 177 50 177 Q69 177 74 167 L80 151 Q85 143 85 132 L85 64 Q85 53 80 47 L75 31 L70 15 C67 7 61 3 50 3Z" fill="#263746" />
           <path d="M31 15 Q50 9 69 15 L73 30 Q50 35 27 30Z" fill="#354b5d" stroke="#a8bac7" />
           <path d="M27 33 Q50 38 73 33 L77 49 Q75 55 70 59 L30 59 Q25 55 23 49Z" fill="#10202d" stroke="#648096" />
@@ -548,13 +584,25 @@ function DamageMap({ marks, setMarks, activeType, setActiveType }: { marks: Dama
           <path d="M17 45 L24 47 M83 45 L76 47 M17 136 L24 134 M83 136 L76 134" fill="none" stroke="#c2d1dc" strokeWidth="2.2" strokeLinecap="round" />
           <path d="M27 43 L21 40 L18 44 L24 50 M73 43 L79 40 L82 44 L76 50" fill="#425b6d" stroke="#a8bac7" />
           <path d="M16 53 Q11 53 11 60 L11 73 Q11 77 16 77 L19 75 L19 56Z M84 53 Q89 53 89 60 L89 73 Q89 77 84 77 L81 75 L81 56Z M16 119 Q11 119 11 126 L11 139 Q11 143 16 143 L19 140 L19 122Z M84 119 Q89 119 89 126 L89 139 Q89 143 84 143 L81 140 L81 122Z" fill="#101820" stroke="#73899a" />
-          <path d="M34 7 Q50 4 66 7 M34 173 Q50 176 66 173" fill="none" stroke="#d5e4ed" strokeWidth="1.3" />
-        </g>
-        {marks.map((mark, index) => <g key={`${index}-${mark.x}-${mark.y}`} onClick={event => { event.stopPropagation(); setMarks(marks.filter((_, markIndex) => markIndex !== index)); }} style={{ cursor: "pointer" }}><circle cx={mark.x} cy={mark.y} r="4.2" fill={damageTypes.find(item => item.id === mark.type)?.color || activeColor} stroke="#fff" strokeWidth="1.3" /><circle cx={mark.x} cy={mark.y} r="1.1" fill="#fff" /></g>)}
+        </g> : side ? <g transform={view === "right" ? "translate(180 0) scale(-1 1)" : undefined} stroke="#9bb1c2" strokeWidth="1.2" strokeLinejoin="round">
+          <path d="M8 70 L15 59 L29 55 L43 34 Q49 27 61 26 L112 26 Q124 27 132 38 L148 55 L164 60 L172 70 L171 82 Q169 88 160 88 L20 88 Q10 87 8 80Z" fill="#263746"/>
+          <path d="M42 54 L54 34 Q57 30 64 30 L82 30 L82 54Z M88 30 L111 30 Q119 31 125 40 L136 54 L88 54Z" fill="#10202d"/>
+          <path d="M12 69 L168 69 M84 28 L84 85 M38 56 L38 68 M137 56 L137 68" fill="none" stroke="#718da2"/>
+          <path d="M18 77 Q18 61 34 61 Q50 61 50 77 Q50 91 34 91 Q18 91 18 77Z M130 77 Q130 61 146 61 Q162 61 162 77 Q162 91 146 91 Q130 91 130 77Z" fill="#101820" stroke="#8299aa"/>
+          <path d="M24 77 Q24 67 34 67 Q44 67 44 77 Q44 85 34 85 Q24 85 24 77Z M136 77 Q136 67 146 67 Q156 67 156 77 Q156 85 146 85 Q136 85 136 77Z" fill="#354b5d"/>
+          <path d="M9 65 L18 64 M162 64 L171 66" stroke="#dce8ef" strokeWidth="2.5"/>
+        </g> : <g stroke="#9bb1c2" strokeWidth="1.2" strokeLinejoin="round">
+          <path d={view === "front" ? "M25 82 L27 48 Q31 20 52 14 L128 14 Q149 20 153 48 L155 82 Q150 91 137 92 L43 92 Q30 91 25 82Z" : "M25 18 Q30 9 43 8 L137 8 Q150 9 155 18 L153 55 Q149 82 128 87 L52 87 Q31 82 27 55Z"} fill="#263746"/>
+          <path d={view === "front" ? "M39 48 Q42 25 58 22 L122 22 Q138 25 141 48Z" : "M39 53 Q42 76 58 79 L122 79 Q138 76 141 53Z"} fill="#10202d"/>
+          <path d={view === "front" ? "M28 58 L48 55 L50 73 L29 77Z M152 58 L132 55 L130 73 L151 77Z" : "M28 28 L48 31 L50 16 L29 13Z M152 28 L132 31 L130 16 L151 13Z"} fill="#d7e8ef" stroke="#9bb1c2"/>
+          <path d={view === "front" ? "M55 76 L125 76 L119 85 L61 85Z" : "M55 24 L125 24 L119 15 L61 15Z"} fill="#101820"/>
+          <path d="M75 58 L105 58 M75 63 L105 63" stroke="#8ca4b6" strokeWidth="2"/>
+        </g>}
+        {visible.map((mark, index) => <g key={index} onPointerDown={event => { event.stopPropagation(); setMarks(marks.filter((_, markIndex) => markIndex !== marks.findIndex(item => item === mark))); }} style={{ cursor: "pointer" }}><circle cx={mark.x} cy={mark.y} r={top ? 4.2 : 4.5} fill={damageTypes.find(item => item.id === mark.type)?.color || activeColor} stroke="#fff" strokeWidth="1.3"/><circle cx={mark.x} cy={mark.y} r="1.1" fill="#fff"/><text x={mark.x} y={mark.y + 1.15} textAnchor="middle" fontSize={top ? "3.1" : "3.5"} fontWeight="700" fill="#101820">{index + 1}</text></g>)}
       </svg>
-      <span className="damage-map-hint">Вид сверху · нажмите на маркер, чтобы удалить его</span>
+      <span className="damage-map-hint">{views.find(item => item.id === view)?.label} · нажмите на кузов, чтобы добавить отметку; на маркер — чтобы удалить</span>
     </div>
-    {marks.length > 0 && <div className="damage-map-list">{marks.map((mark, index) => <button type="button" key={`${index}-${mark.x}-${mark.y}`} onClick={() => setMarks(marks.filter((_, markIndex) => markIndex !== index))}><i style={{ background: damageTypes.find(item => item.id === mark.type)?.color }} />{damageTypes.find(item => item.id === mark.type)?.label} · точка {index + 1}<X size={13} /></button>)}<button type="button" className="damage-map-clear" onClick={() => setMarks([])}>Очистить карту</button></div>}
+    {marks.length > 0 && <div className="damage-map-list">{marks.map((mark, index) => <button type="button" key={index} onClick={() => setMarks(marks.filter((_, markIndex) => markIndex !== index))}><i style={{ background: damageTypes.find(item => item.id === mark.type)?.color }} />{damageTypes.find(item => item.id === mark.type)?.label} · {views.find(item => item.id === (mark.view || "top"))?.label} · точка {index + 1}<X size={13} /></button>)}<button type="button" className="damage-map-clear" onClick={() => setMarks([])}>Очистить карту</button></div>}
   </section>;
 }
 
