@@ -460,7 +460,7 @@ function DamageHistory({ marks }: { marks: DamageMark[] }) {
   const labels: Record<DamageType, string> = { dent: "Вмятина", chip: "Скол", deepScratch: "Глубокая царапина", lightScratch: "Лёгкая царапина" };
   const colors: Record<DamageType, string> = { dent: "#ef4444", chip: "#facc15", deepScratch: "#a855f7", lightScratch: "#22c55e" };
   const views: { id: DamageView; label: string }[] = [{ id: "top", label: "Сверху" }, { id: "left", label: "Левый бок" }, { id: "right", label: "Правый бок" }, { id: "front", label: "Спереди" }, { id: "rear", label: "Сзади" }];
-  const visible = marks.map(mark => ({ ...mark, view: mark.view || "top" })).filter(mark => mark.view === view);
+  const visible = marks.map((mark, sourceIndex) => ({ ...mark, sourceIndex, view: mark.view || "top" })).filter(mark => mark.view === view);
   const top = view === "top";
   const side = view === "left" || view === "right";
   const viewBox = top ? "0 0 100 180" : "0 0 180 100";
@@ -598,7 +598,7 @@ function DamageMap({ marks, setMarks, activeType, setActiveType }: { marks: Dama
           <path d={view === "front" ? "M55 76 L125 76 L119 85 L61 85Z" : "M55 24 L125 24 L119 15 L61 15Z"} fill="#101820"/>
           <path d="M75 58 L105 58 M75 63 L105 63" stroke="#8ca4b6" strokeWidth="2"/>
         </g>}
-        {visible.map((mark, index) => <g key={index} onPointerDown={event => { event.stopPropagation(); setMarks(marks.filter((_, markIndex) => markIndex !== marks.findIndex(item => item === mark))); }} style={{ cursor: "pointer" }}><circle cx={mark.x} cy={mark.y} r={top ? 4.2 : 4.5} fill={damageTypes.find(item => item.id === mark.type)?.color || activeColor} stroke="#fff" strokeWidth="1.3"/><circle cx={mark.x} cy={mark.y} r="1.1" fill="#fff"/><text x={mark.x} y={mark.y + 1.15} textAnchor="middle" fontSize={top ? "3.1" : "3.5"} fontWeight="700" fill="#101820">{index + 1}</text></g>)}
+        {visible.map((mark, index) => <g key={index} onPointerDown={event => { event.stopPropagation(); setMarks(marks.filter((_, markIndex) => markIndex !== mark.sourceIndex)); }} style={{ cursor: "pointer" }}><circle cx={mark.x} cy={mark.y} r={top ? 4.2 : 4.5} fill={damageTypes.find(item => item.id === mark.type)?.color || activeColor} stroke="#fff" strokeWidth="1.3"/><circle cx={mark.x} cy={mark.y} r="1.1" fill="#fff"/><text x={mark.x} y={mark.y + 1.15} textAnchor="middle" fontSize={top ? "3.1" : "3.5"} fontWeight="700" fill="#101820">{index + 1}</text></g>)}
       </svg>
       <span className="damage-map-hint">{views.find(item => item.id === view)?.label} · нажмите на кузов, чтобы добавить отметку; на маркер — чтобы удалить</span>
     </div>
