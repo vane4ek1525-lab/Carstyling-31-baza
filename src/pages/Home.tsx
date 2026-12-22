@@ -558,7 +558,7 @@ function DamageMap({ marks, setMarks, activeType, setActiveType }: { marks: Dama
   const top = view === "top";
   const side = view === "left" || view === "right";
   const viewBox = top ? "0 0 100 180" : "0 0 180 100";
-  const visible = marks.map(mark => ({ ...mark, view: mark.view || "top" })).filter(mark => mark.view === view);
+  const visible = marks.map((mark, sourceIndex) => ({ ...mark, sourceIndex, view: mark.view || "top" })).filter(mark => mark.view === view);
   const addMark = (event: ReactPointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const width = top ? 100 : 180;
