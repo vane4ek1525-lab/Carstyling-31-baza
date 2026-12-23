@@ -118,7 +118,7 @@ export async function unlockGithub() {
     startSync();
   } catch (error) {
     emit({ cfg, data: cached, isSuccess: true, isLoading: false, error: error instanceof Error ? error.message : "Нет связи с GitHub. Открыта локальная копия." });
-    startSync();
+    window.setTimeout(startSync, 300);
   }
 }
 
