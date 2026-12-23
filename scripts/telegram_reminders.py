@@ -181,7 +181,7 @@ def process_manual_requests(data: dict, state: dict) -> int:
         if not appointment or appointment.get("status") not in ("Запланирована", "Подтверждена"):
             if appointment:
                 key = appointment_key(appointment)
-                deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": "Запись отменена или Telegram-напоминания выключены."}
+                deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": "Запись отменена или недействительна."}
             continue
         key = appointment_key(appointment)
         if key in sent:
