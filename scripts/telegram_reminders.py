@@ -159,6 +159,57 @@ def render_message(template: str, client: dict, appointment: dict, work: dict) -
     return re.sub(r"\{(name|date|time|services|total)\}", lambda match: values[match.group(1)], template)
 
 
+def appointment_key(appointment: dict) -> str:
+    return f"{appointment.get('id')}:{appointment.get('date')}:{appointment.get('time')}"
+
+
+def process_manual_requests(data: dict, state: dict) -> int:
+    appointments = [item for item in data.get("appointments", []) if isinstance(item, dict)]
+    clients = all_clients(data)
+    connections = state.setdefault("connections", {})
+    sent = set(state.setdefault("sent", []))
+    deliveries = state.setdefault("deliveries", {})
+    queue = list(state.get("manualQueue", []))
+    remaining = []
+    delivered = 0
+    settings = data.get("studioSettings") or {}
+    template = str(settings.get("telegramMessageTemplate") or "Здравствуйте, {name}! Напоминаем о записи {date} в {time}.\\nУслуги:\\n{services}\\nИтого: {total}")
+    for request in queue:
+        if not isinstance(request, dict):
+            continue
+        appointment = next((item for item in appointments if str(item.get("id")) == str(request.get("appointment_id"))), None)
+        if not appointment or appointment.get("status") not in ("Запланирована", "Подтверждена"):
+            if appointment:
+                key = appointment_key(appointment)
+                deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": "Запись отменена или недействительна."}
+            continue
+        key = appointment_key(appointment)
+        if key in sent:
+            deliveries[key] = {"status": "sent", "sent_at": deliveries.get(key, {}).get("sent_at") or datetime.now(MOSCOW).isoformat()}
+            continue
+        client_id = str(appointment.get("clientId"))
+        client = next((item for item in clients if str(item.get("id")) == client_id), None)
+        connection = connections.get(client_id)
+        work = find_work(client, appointment.get("workId")) if client else None
+        if not connection or not client or not work or work.get("status") == "Отменено":
+            deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": "Нет привязанного Telegram-чата или связанной записи о работе."}
+            remaining.append(request)
+            continue
+        try:
+            send_text(connection["chat_id"], render_message(template, client, appointment, work))
+        except (urllib.error.URLError, RuntimeError) as error:
+            deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": str(error)[:300]}
+            remaining.append(request)
+            continue
+        sent.add(key)
+        deliveries[key] = {"status": "sent", "sent_at": datetime.now(MOSCOW).isoformat()}
+        delivered += 1
+    state["sent"] = sorted(sent)
+    state["deliveries"] = deliveries
+    state["manualQueue"] = remaining
+    return delivered
+
+
 def send_due_reminders(data: dict, state: dict) -> int:
     settings = data.get("studioSettings") or {}
     if not settings.get("telegramEnabled"):
@@ -167,6 +218,7 @@ def send_due_reminders(data: dict, state: dict) -> int:
     template = str(settings.get("telegramMessageTemplate") or "Здравствуйте, {name}! Напоминаем о записи {date} в {time}.\nУслуги:\n{services}\nИтого: {total}")
     connections = state.get("connections", {})
     sent = set(state.get("sent", []))
+    deliveries = state.setdefault("deliveries", {})
     now = datetime.now(MOSCOW)
     delivered = 0
     clients = all_clients(data)
@@ -183,8 +235,9 @@ def send_due_reminders(data: dict, state: dict) -> int:
             continue
         if now < start - timedelta(hours=24) or now >= start:
             continue
-        dedupe_key = f"{appointment.get('id')}:{appointment.get('date')}:{appointment.get('time')}"
+        dedupe_key = appointment_key(appointment)
         if dedupe_key in sent:
+            deliveries.setdefault(dedupe_key, {"status": "sent"})
             continue
         client = next((item for item in clients if str(item.get("id")) == client_id), None)
         if not client:
@@ -196,10 +249,13 @@ def send_due_reminders(data: dict, state: dict) -> int:
             send_text(connection["chat_id"], render_message(template, client, appointment, work))
         except (urllib.error.URLError, RuntimeError) as error:
             print(f"Could not send reminder for appointment {appointment.get('id')}: {error}", file=sys.stderr)
+            deliveries[dedupe_key] = {"status": "failed", "attempted_at": now.isoformat(), "error": str(error)[:300]}
             continue
         sent.add(dedupe_key)
+        deliveries[dedupe_key] = {"status": "sent", "sent_at": now.isoformat()}
         delivered += 1
     state["sent"] = sorted(sent)
+    state["deliveries"] = deliveries
     return delivered
 
 
@@ -230,7 +286,9 @@ def main() -> None:
     state.setdefault("sent", [])
     before = json.dumps(state, ensure_ascii=False, sort_keys=True)
     process_updates(data, state)
-    delivered = send_due_reminders(data, state)
+    manual_delivered = process_manual_requests(data, state)
+    scheduled_delivered = send_due_reminders(data, state)
+    delivered = manual_delivered + scheduled_delivered
     after = json.dumps(state, ensure_ascii=False, sort_keys=True)
     if after != before:
         write_private_json("telegram-state.json", state, state_sha, "Обновить состояние Telegram-уведомлений")

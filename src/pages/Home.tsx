@@ -5,7 +5,8 @@ import { applyNeon } from "@/lib/color";
 import LANCER_REFERENCE from "../lancer9-reference.jpeg.png";
 
 const LOGO = import.meta.env.BASE_URL + "brand/logo.png";
-import { Search, Plus, CarFront, Users, ClipboardList, Settings, MoreHorizontal, Phone, CalendarDays, ChevronRight, X, Trash2, Sparkles, LayoutDashboard, Pencil, CalendarRange, TrendingUp, BarChart3 } from "lucide-react";
+import { Search, Plus, CarFront, Users, ClipboardList, Settings, MoreHorizontal, Phone, CalendarDays, ChevronRight, X, Trash2, Sparkles, LayoutDashboard, Pencil, CalendarRange, TrendingUp, BarChart3, Send } from "lucide-react";
+import { loadConfig, fetchTelegramState, queueTelegramReminder, type TelegramState } from "@/lib/github";
 
 type WorkStatus = "Запланировано" | "В работе" | "Выполнено" | "Отменено";
 type ServiceCategory = { name: string; items: string[] };
@@ -197,6 +198,9 @@ export default function Home() {
   const [newServiceTargetCategory, setNewServiceTargetCategory] = useState(serviceCategories[0]?.name || "");
   const [syncStatus, setSyncStatus] = useState<"idle" | "saving" | "error">("idle");
   const [syncError, setSyncError] = useState("");
+  const [telegramState, setTelegramState] = useState<TelegramState>({});
+  const [sendingReminderId, setSendingReminderId] = useState<number | null>(null);
+  const [telegramActionMessage, setTelegramActionMessage] = useState("");
   const activeServiceCategories = studioSettings.serviceCategories || serviceCategories;
   const online = useOnline();
   const authQuery = trpc.auth.me.useQuery(undefined);
@@ -247,6 +251,22 @@ export default function Home() {
     else studioSaveTimerRef.current = setTimeout(persistSettings, 650);
   };
   useEffect(() => () => { if (studioSaveTimerRef.current) clearTimeout(studioSaveTimerRef.current); }, []);
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      const cfg = loadConfig();
+      if (!cfg || !navigator.onLine) return;
+      try {
+        const state = await fetchTelegramState(cfg);
+        if (active) setTelegramState(state);
+      } catch {
+        // Keep the last known delivery state if Telegram status is temporarily unavailable.
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
   const uiSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const updateUiSettings = (next: UiSettings) => {
     const changedAt = new Date().toISOString();
@@ -487,7 +507,46 @@ export default function Home() {
   const firstDay = (new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1).getDay() + 6) % 7;
   const navItems = [["overview", "Обзор", LayoutDashboard], ["clients", "Клиенты", Users], ["cars", "Автомобили", CarFront], ["history", "История работ", ClipboardList], ["calendar", "Календарь", CalendarRange]] as const;
   const statusBadge = (status?: WorkStatus) => <span className={`status-badge status-${(status || "Выполнено").replace(/ /g, "-")}`}>{status || "Выполнено"}</span>;
-  const clientRow = (client: Client) => { const primaryCar = client.cars[0]; const vehicleName = primaryCar ? `${primaryCar.brand || "Марка не указана"}${primaryCar.model ? ` ${primaryCar.model}` : ""}` : "Автомобиль не указан"; return <button key={client.id} className={`client-row ${client.id === selectedClientId ? "selected" : ""}`} onClick={() => openClientDetail(client)}><div className="client-avatar vehicle-brand-avatar" title={primaryCar?.photo ? `Фото автомобиля: ${vehicleName}` : `Автомобиль: ${vehicleName}`}><VehicleBrandLogo brand={primaryCar?.brand} photo={primaryCar?.photo} /></div><div className="client-main"><strong>{client.name}</strong><span>{client.phone || "Телефон не указан"}</span><small className="client-vehicle">Авто: {vehicleName}</small><small>{client.cars.length} {client.cars.length === 1 ? "автомобиль" : "автомобиля"}</small><small className="client-spent">За всё время: {money(clientTotal(client))}</small></div><ChevronRight size={16} /></button>; };
+  const clientReminderAppointments = (clientId: number) => {
+    const now = Date.now();
+    return appointments
+      .filter(item => item.clientId === clientId && (item.status === "Запланирована" || item.status === "Подтверждена"))
+      .map(item => ({ appointment: item, startsAt: new Date(`${item.date}T${item.time || "10:00"}:00+03:00`).getTime() }))
+      .filter(item => Number.isFinite(item.startsAt) && item.startsAt >= now && item.startsAt <= now + 24 * 60 * 60 * 1000)
+      .sort((a, b) => a.startsAt - b.startsAt);
+  };
+  const reminderKey = (appointment: Appointment) => `${appointment.id}:${appointment.date}:${appointment.time}`;
+  const sendManualReminder = async (appointment: Appointment) => {
+    if (sendingReminderId !== null) return;
+    const cfg = loadConfig();
+    if (!cfg) { window.alert("Сначала подключите приватный GitHub-репозиторий."); return; }
+    setSendingReminderId(appointment.id);
+    try {
+      const nextState = await queueTelegramReminder(cfg, appointment.id);
+      setTelegramState(nextState);
+      setTelegramActionMessage("Запрос на отправку добавлен. Бот проверяет очередь примерно каждые 5 минут.");
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Не удалось поставить напоминание в очередь.");
+    } finally {
+      setSendingReminderId(null);
+    }
+  };
+  const clientRow = (client: Client) => {
+    const primaryCar = client.cars[0];
+    const vehicleName = primaryCar ? `${primaryCar.brand || "Марка не указана"}${primaryCar.model ? ` ${primaryCar.model}` : ""}` : "Автомобиль не указан";
+    const due = clientReminderAppointments(client.id);
+    const allDelivered = due.length > 0 && due.every(({ appointment }) => telegramState.deliveries?.[reminderKey(appointment)]?.status === "sent" || (telegramState.sent || []).includes(reminderKey(appointment)));
+    const nextUnsent = due.find(({ appointment }) => telegramState.deliveries?.[reminderKey(appointment)]?.status !== "sent" && !(telegramState.sent || []).includes(reminderKey(appointment)))?.appointment;
+    return <div key={client.id} className={`client-row ${client.id === selectedClientId ? "selected" : ""}`} role="button" tabIndex={0} onClick={() => openClientDetail(client)} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) openClientDetail(client); }}>
+      <div className="client-avatar vehicle-brand-avatar" title={primaryCar?.photo ? `Фото автомобиля: ${vehicleName}` : `Автомобиль: ${vehicleName}`}><VehicleBrandLogo brand={primaryCar?.brand} photo={primaryCar?.photo} /></div>
+      <div className="client-main"><strong>{client.name}</strong><span>{client.phone || "Телефон не указан"}</span><small className="client-vehicle">Авто: {vehicleName}</small><small>{client.cars.length} {client.cars.length === 1 ? "автомобиль" : "автомобиля"}</small><small className="client-spent">За всё время: {money(clientTotal(client))}</small></div>
+      {due.length > 0 && <div className="client-reminder-controls" onClick={event => event.stopPropagation()}>
+        <span className={`telegram-delivery-dot ${allDelivered ? "is-sent" : "is-pending"}`} title={allDelivered ? "Напоминание отправлено" : (due.map(({ appointment }) => telegramState.deliveries?.[reminderKey(appointment)]?.error).find(Boolean) || "Напоминание ещё не отправлено")} aria-label={allDelivered ? "Напоминание отправлено" : "Напоминание не отправлено"} />
+        {nextUnsent && <button type="button" className="telegram-send-btn" title="Отправить напоминание вручную" aria-label="Отправить напоминание вручную" disabled={sendingReminderId !== null} onClick={() => void sendManualReminder(nextUnsent)}><Send size={14} /></button>}
+      </div>}
+      <ChevronRight size={16} />
+    </div>;
+  };
   const carCard = (client: Client, car: Car) => <div className="car-card" key={car.id} onClick={() => openClientDetail(client, car.id)}><div className="car-card-photo">{car.photo ? <img src={car.photo} alt={`${car.brand} ${car.model}`} /> : <CarFront size={30} />}</div><div className="car-card-info"><span className="eyebrow">{client.name}</span><h3>{car.brand} {car.model}</h3><span className="plate">{car.plate}</span><small>{car.works.length} записей в истории</small><small className="car-spent">Потрачено: {money(carTotal(car))}</small></div><div className="card-actions"><button className="icon-btn" onClick={e => { e.stopPropagation(); setSelectedClientId(client.id); setSelectedCarId(car.id); openEditCar(car); }} title="Редактировать автомобиль"><Pencil size={15} /></button><button className="icon-btn danger-icon" onClick={e => { e.stopPropagation(); setSelectedClientId(client.id); setSelectedCarId(car.id); deleteCar(car.id); }} title="Удалить автомобиль"><Trash2 size={15} /></button></div></div>;
 
   if (authQuery.isLoading || (authQuery.data && cloudData.isLoading)) return <AccessLoading />;
@@ -496,7 +555,7 @@ export default function Home() {
   return <div className={`app-shell ${uiSettings.menuStyle === "compact" ? "menu-compact" : ""}`} style={uiSettings.backgroundImage ? { backgroundImage: `linear-gradient(rgba(8,10,14,.90), rgba(8,10,14,.94)), url("${uiSettings.backgroundImage.replace(/"/g, "%22")}")`, backgroundSize: "cover", backgroundPosition: "center", backgroundAttachment: "fixed" } : undefined}><aside className="sidebar"><div className="brand"><div className="brand-mark"><img src={LOGO} /></div><div><div className="brand-name">CAR<span>STYLING</span> 31</div><div className="brand-sub">ДЕТЕЙЛИНГ СТУДИЯ</div></div></div><div className="workspace"><span className="status-dot" /> Рабочий кабинет</div><nav><div className="nav-label">РАЗДЕЛЫ</div>{navItems.map(([id, label, Icon]) => <button key={id} className={`nav-item ${activeNav === id ? "active" : ""}`} onClick={() => goTo(id)}>{uiSettings.navIcons[id] ? <img className="custom-nav-icon" src={uiSettings.navIcons[id]} alt="" /> : <Icon size={17} />} {uiSettings.navLabels[id] || label}{id === "overview" && <span className="nav-count">{clients.length}</span>}</button>)}<div className="nav-label second">СИСТЕМА</div><button className={`nav-item ${activeNav === "settings" ? "active" : ""}`} onClick={() => goTo("settings")}>{uiSettings.navIcons.settings ? <img className="custom-nav-icon" src={uiSettings.navIcons.settings} alt="" /> : <Settings size={17} />} {uiSettings.navLabels.settings || "Настройки"}</button></nav><div className="sidebar-bottom"><div className="user-mini"><div className="avatar">И</div><div><strong>{authQuery.data.name || "Сотрудник"}</strong><small>CARSTYLING 31</small></div><MoreHorizontal size={17} /></div><div className="version">v1.0 · Белгород</div></div></aside>
     <main className="main-content"><header className="topbar"><div><div className="eyebrow">{`РАБОЧИЙ КАБИНЕТ / ${new Date().toLocaleDateString("ru-RU", { day: "2-digit", month: "short", year: "numeric" }).replace(/\s?г\.?$/, "").replace(/\./g, "").toUpperCase()}`}</div><h1>{activeNav === "overview" ? "Обзор" : activeNav === "clients" ? "Клиенты" : activeNav === "cars" ? "Автомобили" : activeNav === "history" ? "История работ" : activeNav === "calendar" ? "Календарь записей" : "Настройки"}</h1></div><div className={`sync-indicator sync-${!online ? "error" : syncStatus}`} title={syncError || "Состояние облачной синхронизации"}><span className="sync-dot" />{!online ? "Офлайн: сохранено на устройстве" : syncStatus === "saving" ? "Сохраняем в облако…" : syncStatus === "error" ? "Ожидает синхронизации" : "Синхронизировано"}</div><button className="primary-btn" onClick={() => activeNav === "calendar" ? openAppointment() : activeNav === "cars" ? openCar() : activeNav === "clients" ? setModal("client") : setModal("client")}><Plus size={18} /> {activeNav === "calendar" ? "Новая запись" : activeNav === "cars" ? "Новый автомобиль" : "Новый клиент"}</button></header>
       {activeNav === "overview" && <div className="dashboard-layout">{uiSettings.dashboardVisible.stats !== false && <section className="stats dashboard-block" style={{ order: Math.max(0, uiSettings.dashboardOrder.indexOf("stats")) }}><div className="stat-card"><div className="stat-icon blue"><Users size={19} /></div><div><span>Всего клиентов</span><strong>{clients.length}</strong><small>активная база</small></div></div><div className="stat-card"><div className="stat-icon cyan"><CarFront size={19} /></div><div><span>Автомобилей</span><strong>{clients.reduce((s, c) => s + c.cars.length, 0)}</strong><small>в базе</small></div></div><div className="stat-card"><div className="stat-icon purple"><ClipboardList size={19} /></div><div><span>Записей работ</span><strong>{totalWorks}</strong><small>в истории</small></div></div><div className="stat-card revenue finance-trigger" role="button" tabIndex={0} onClick={() => setFinanceOpen(true)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") setFinanceOpen(true); }}><div className="stat-icon gold"><Sparkles size={19} /></div><div><span>Оборот по истории</span><strong>{money(totalRevenue)}</strong><small>Нажмите для детализации</small></div></div><div className="stat-card expense finance-trigger" role="button" tabIndex={0} onClick={() => setFinanceOpen(true)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") setFinanceOpen(true); }}><div className="stat-icon coral"><BarChart3 size={19} /></div><div><span>Расходы</span><strong>{money(totalExpenses)}</strong><small>Нажмите для детализации</small></div></div><div className="stat-card profit finance-trigger" role="button" tabIndex={0} onClick={() => setFinanceOpen(true)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") setFinanceOpen(true); }}><div className="stat-icon lime"><TrendingUp size={19} /></div><div><span>Чистая прибыль</span><strong>{money(totalProfit)}</strong><small>Нажмите для детализации</small></div></div></section>}{uiSettings.dashboardVisible.overview !== false && <div className="overview-grid dashboard-block" style={{ order: Math.max(0, uiSettings.dashboardOrder.indexOf("overview")) }}><section className="panel"><div className="panel-head"><div><h2>Быстрый доступ</h2><p>Основные действия сотрудника</p></div></div><div className="quick-actions"><button onClick={() => setModal("client")}>{uiSettings.navIcons.quick_client ? <img className="custom-nav-icon" src={uiSettings.navIcons.quick_client} alt="" /> : <Users size={18} />} Добавить клиента</button><button onClick={openWork}>{uiSettings.navIcons.quick_work ? <img className="custom-nav-icon" src={uiSettings.navIcons.quick_work} alt="" /> : <ClipboardList size={18} />} Добавить работу</button><button onClick={openAppointment}>{uiSettings.navIcons.quick_appointment ? <img className="custom-nav-icon" src={uiSettings.navIcons.quick_appointment} alt="" /> : <CalendarDays size={18} />} Создать запись</button></div></section><section className="panel"><div className="panel-head"><div><h2>Ближайшие записи</h2><p>{appointments.filter(a => a.status === "Запланирована").length ? `${appointments.filter(a => a.status === "Запланирована").length} запланировано` : "Запланированных записей нет"}</p></div><button className="icon-btn" onClick={() => goTo("calendar")}><ChevronRight size={18} /></button></div>{appointments.filter(a => a.status === "Запланирована").slice(0, 3).map(a => { const client = clients.find(c => c.id === a.clientId); const car = client?.cars.find(item => item.id === a.carId); const dateParts = appointmentDateParts(a.date); return <div className="appointment-mini" key={a.id}><div className="appointment-date"><strong>{dateParts.day}</strong><span>{dateParts.month}</span><b>{a.time}</b></div><div className="appointment-info"><strong>{a.service || "Новая запись"}</strong><span>{client?.name || "Клиент"}{car ? ` · ${car.brand} ${car.model}` : ""}</span><small>{car?.plate || "Автомобиль не указан"}</small></div><span className="appointment-status appointment-status-Запланирована">Запланирована</span></div>; })}{!appointments.some(a => a.status === "Запланирована") && <div className="empty-small">Добавьте первую запись через календарь</div>}</section></div>}{uiSettings.dashboardVisible.analytics !== false && <div className="dashboard-block" style={{ order: Math.max(0, uiSettings.dashboardOrder.indexOf("analytics")) }}><SpendingAnalytics clients={clients} /></div>}</div>}
-      {activeNav === "clients" && <section className="panel full-panel clients-directory"><div className="panel-head"><div><h2>Клиентская база</h2><p>Нажмите на клиента — карточка откроется в отдельном окне</p></div><button className="icon-btn" onClick={() => setModal("client")}><Plus size={18} /></button></div><div className="search-box"><Search size={17} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Поиск по имени, номеру или авто..." /></div><div className="client-list">{filteredClients.map(clientRow)}</div>{!filteredClients.length && <div className="empty-history"><Users size={28} /><strong>Клиенты не найдены</strong></div>}</section>}
+      {activeNav === "clients" && <section className="panel full-panel clients-directory"><div className="panel-head"><div><h2>Клиентская база</h2><p>Нажмите на клиента — карточка откроется в отдельном окне</p></div><button className="icon-btn" onClick={() => setModal("client")}><Plus size={18} /></button></div><div className="search-box"><Search size={17} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Поиск по имени, номеру или авто..." /></div>{telegramActionMessage && <div className="telegram-action-notice">{telegramActionMessage}</div>}<div className="client-list">{filteredClients.map(clientRow)}</div>{!filteredClients.length && <div className="empty-history"><Users size={28} /><strong>Клиенты не найдены</strong></div>}</section>}
       {activeNav === "cars" && <section className="panel full-panel"><div className="panel-head"><div><h2>Автомобили клиентов</h2><p>Нажмите на автомобиль, чтобы открыть клиента и историю работ</p></div></div><div className="cars-grid">{clients.flatMap(client => client.cars.map(car => carCard(client, car)))}{!clients.some(c => c.cars.length) && <div className="empty-history"><CarFront size={28} /><strong>Автомобилей пока нет</strong></div>}</div></section>}
       {activeNav === "history" && <section className="panel full-panel"><div className="panel-head"><div><h2>История работ</h2><p>Все работы с возможностью изменить рабочий статус</p></div><select className="history-filter" value={workFilter} onChange={e => setWorkFilter(e.target.value as "Все" | WorkStatus)}><option>Все</option>{statuses.map(status => <option key={status}>{status}</option>)}</select></div><div className="history-table">{visibleWorks.map(({ client, car, work }) => <div className="history-row" key={work.id} onClick={() => openClientDetail(client, car.id)}><div><strong>{client.name}</strong><span>{car.brand} {car.model} · {car.plate}</span></div><div className="history-services">{work.services.slice(0, 2).map(s => s.name).join(", ")}</div><div><select className="history-status-select" value={work.status || "Выполнено"} onClick={e => e.stopPropagation()} onChange={e => updateAnyWorkStatus(work.id, e.target.value as WorkStatus)}>{statuses.map(status => <option key={status}>{status}</option>)}</select></div><strong>{work.status === "Отменено" ? "Не учитывается" : money(workTotal(work))}</strong></div>)}{!visibleWorks.length && <div className="empty-history"><ClipboardList size={28} /><strong>Работ с таким статусом нет</strong></div>}</div></section>}
       {activeNav === "calendar" && <CalendarView month={calendarMonth} setMonth={setCalendarMonth} appointments={appointments.filter(a => a.status === "Запланирована")} clients={clients} onAdd={openAppointment} onDayClick={setCalendarDateDetails} onStatusChange={updateAppointmentStatus} />}
