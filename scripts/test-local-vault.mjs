@@ -61,9 +61,9 @@ class MemoryDatabase {
 }
 
 const database = new MemoryDatabase();
-Object.defineProperty(globalThis, "crypto", { configurable: true, value: webcrypto });
-Object.defineProperty(globalThis, "localStorage", { configurable: true, value: new MemoryStorage() });
-Object.defineProperty(globalThis, "indexedDB", {
+if (!globalThis.crypto?.subtle) Object.defineProperty(globalThis, "crypto", { configurable: true, value: webcrypto });
+if (!globalThis.localStorage) Object.defineProperty(globalThis, "localStorage", { configurable: true, value: new MemoryStorage() });
+if (!globalThis.indexedDB) Object.defineProperty(globalThis, "indexedDB", {
   configurable: true,
   value: {
     open() {
