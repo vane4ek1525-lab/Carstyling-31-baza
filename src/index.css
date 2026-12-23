@@ -385,3 +385,18 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
 .service-catalog-editor select{display:block;width:100%;margin-top:6px;padding:10px;background:#0b131b;border:1px solid #263846;color:#e7f0f8;border-radius:6px;font-size:12px}
 .service-catalog-editor .outline-btn{min-height:36px;justify-content:center}
 @media(max-width:760px){.service-rate-grid{grid-template-columns:1fr}.service-catalog-editor{grid-template-columns:1fr}.service-catalog-editor .outline-btn{width:100%}.service-option-area .service-dimension-input{width:82px!important;min-width:82px}}
+
+/* Area-based material expense controls */
+.service-options-area{grid-template-columns:1fr}
+.service-option-area{flex-wrap:wrap;row-gap:8px}
+.service-option-area .service-option-title{flex:1 1 100%;min-width:100%;white-space:normal}
+.service-option-area .service-dimension-input{width:76px!important;min-width:76px;padding:6px!important}
+.service-area-value{font-size:9px;color:#8fb4c9;white-space:nowrap}
+.service-area-cost{font:700 10px 'IBM Plex Mono',monospace;color:#ffaaaa;white-space:nowrap}
+.service-rates-settings{margin:18px 0;padding:14px;border:1px solid #263d50;border-radius:8px;background:#0d151e}
+.service-rate-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.service-catalog-editor{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.service-catalog-editor label{margin-bottom:4px}
+.service-catalog-editor select{display:block;width:100%;margin-top:6px;padding:10px;background:#0b131b;border:1px solid #263846;color:#e7f0f8;border-radius:6px;font-size:12px}
+.service-catalog-editor .outline-btn{min-height:36px;justify-content:center}
+@media(max-width:760px){.service-rate-grid{grid-template-columns:1fr}.service-catalog-editor{grid-template-columns:1fr}.service-catalog-editor .outline-btn{width:100%}.service-option-area .service-dimension-input{width:82px!important;min-width:82px}}
