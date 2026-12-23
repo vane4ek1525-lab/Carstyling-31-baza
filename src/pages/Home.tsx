@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { trpc, useOnline, connectGithub, disconnectGithub, getRepoName } from "@/lib/trpc";
 import { applyNeon } from "@/lib/color";
+import LANCER_REFERENCE from "../lancer9-reference.jpeg.png";
 
 const LOGO = import.meta.env.BASE_URL + "brand/logo.png";
 import { Search, Plus, CarFront, Users, ClipboardList, Settings, MoreHorizontal, Phone, CalendarDays, ChevronRight, X, Trash2, Sparkles, LayoutDashboard, Pencil, CalendarRange, TrendingUp, BarChart3 } from "lucide-react";
@@ -9,7 +10,7 @@ type WorkStatus = "Запланировано" | "В работе" | "Выпол
 type ServiceCategory = { name: string; items: string[] };
 type DamageType = "dent" | "chip" | "deepScratch" | "lightScratch";
 type DamageView = "top" | "left" | "right" | "front" | "rear";
-type DamageMark = { x: number; y: number; type: DamageType; view?: DamageView };
+type DamageMark = { x: number; y: number; type: DamageType; view?: DamageView; coordinateSpace?: "lancer9-reference-v1" };
 type Work = { id: number; date: string; time?: string; status?: WorkStatus; damageMarks?: DamageMark[]; services: { name: string; category: string; price: number; cost?: number }[]; note: string };
 type Car = { id: number; plate: string; brand: string; model: string; photo?: string; works: Work[] };
 type Client = { id: number; name: string; phone: string; cars: Car[] };
@@ -554,76 +555,49 @@ function DamageMap({ marks, setMarks, activeType, setActiveType }: { marks: Dama
     { id: "lightScratch", label: "Лёгкая царапина", color: "#22c55e" },
   ];
   const views: { id: DamageView; label: string }[] = [{ id: "top", label: "Сверху" }, { id: "left", label: "Левый бок" }, { id: "right", label: "Правый бок" }, { id: "front", label: "Спереди" }, { id: "rear", label: "Сзади" }];
+  const crops: Record<DamageView, { x: number; y: number; width: number; height: number; legacyWidth: number; legacyHeight: number }> = {
+    top: { x: 0, y: 82, width: 385, height: 855, legacyWidth: 120, legacyHeight: 220 },
+    rear: { x: 390, y: 180, width: 370, height: 320, legacyWidth: 200, legacyHeight: 130 },
+    left: { x: 765, y: 175, width: 770, height: 320, legacyWidth: 240, legacyHeight: 130 },
+    front: { x: 390, y: 555, width: 370, height: 325, legacyWidth: 200, legacyHeight: 130 },
+    right: { x: 770, y: 555, width: 765, height: 325, legacyWidth: 240, legacyHeight: 130 },
+  };
+  const crop = crops[view];
   const activeColor = damageTypes.find(item => item.id === activeType)?.color || "#ef4444";
-  const top = view === "top";
-  const side = view === "left" || view === "right";
-  const viewBox = top ? "0 0 120 220" : side ? "0 0 240 130" : "0 0 200 130";
-  const visible = marks.map((mark, sourceIndex) => ({ ...mark, sourceIndex, view: mark.view || "top" })).filter(mark => mark.view === view);
+  const visible = marks.map((mark, sourceIndex) => {
+    const legacy = crops[mark.view || "top"];
+    const isCurrent = mark.coordinateSpace === "lancer9-reference-v1";
+    return {
+      ...mark,
+      sourceIndex,
+      view: mark.view || "top",
+      displayX: isCurrent ? mark.x : mark.x * cropForMarkWidth(mark.view || "top", crops) / legacy.legacyWidth,
+      displayY: isCurrent ? mark.y : mark.y * cropForMarkHeight(mark.view || "top", crops) / legacy.legacyHeight,
+    };
+  }).filter(mark => mark.view === view);
   const addMark = (event: ReactPointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    const [width, height] = top ? [120, 220] : side ? [240, 130] : [200, 130];
-    const x = Math.max(2, Math.min(width - 2, ((event.clientX - rect.left) / rect.width) * width));
-    const y = Math.max(2, Math.min(height - 2, ((event.clientY - rect.top) / rect.height) * height));
-    setMarks([...marks, { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, type: activeType, view }]);
+    const x = Math.max(2, Math.min(crop.width - 2, ((event.clientX - rect.left) / rect.width) * crop.width));
+    const y = Math.max(2, Math.min(crop.height - 2, ((event.clientY - rect.top) / rect.height) * crop.height));
+    setMarks([...marks, { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, type: activeType, view, coordinateSpace: "lancer9-reference-v1" }]);
   };
-  const body = "#263b4b";
-  const glass = "#102534";
-  const line = "#9fb4c4";
   return <section className="damage-map-section">
     <div className="damage-map-heading"><div><strong>Интерактивная карта кузова</strong><span>Выберите ракурс и тип повреждения, затем нажмите на нужную панель</span></div><b>{marks.length} точек</b></div>
     <div className="damage-map-types">{damageTypes.map(item => <button key={item.id} type="button" className={activeType === item.id ? "active" : ""} onClick={() => setActiveType(item.id)}><i style={{ background: item.color }} />{item.label}</button>)}</div>
     <div className="damage-map-views">{views.map(item => <button key={item.id} type="button" className={view === item.id ? "active" : ""} onClick={() => setView(item.id)}>{item.label}</button>)}</div>
     <div className="damage-map-canvas">
-      <svg viewBox={viewBox} role="img" aria-label={`Mitsubishi Lancer IX, вид ${views.find(item => item.id === view)?.label}. Нажмите на место повреждения`} onPointerDown={addMark}>
-        {top ? <g stroke={line} strokeWidth="1.25" strokeLinejoin="round">
-          <path d="M60 5 C48 5 39 9 34 19 L25 43 L19 62 Q14 70 14 84 L14 151 Q14 166 20 178 L29 202 Q34 214 47 216 L73 216 Q86 214 91 202 L100 178 Q106 166 106 151 L106 84 Q106 70 101 62 L95 43 L86 19 Q81 9 72 5Z" fill={body}/>
-          <path d="M35 21 Q60 15 85 21 L93 43 Q60 49 27 43Z" fill="#314e61"/>
-          <path d="M28 48 Q60 54 92 48 L88 67 Q83 73 76 75 L44 75 Q37 73 32 67Z" fill={glass}/>
-          <path d="M36 79 Q60 82 84 79 L88 139 Q60 143 32 139Z" fill={glass}/>
-          <path d="M32 144 Q60 148 88 144 L92 169 Q60 176 28 169Z" fill={glass}/>
-          <path d="M27 176 Q60 184 93 176 L86 199 Q81 208 72 210 L48 210 Q39 208 34 199Z" fill="#314e61"/>
-          <path d="M24 72 Q17 74 17 87 L17 108 M96 72 Q103 74 103 87 L103 108 M24 150 L19 164 M96 150 L101 164" fill="none" stroke="#d4e0e8" strokeWidth="2"/>
-          <path d="M28 48 L92 48 M32 75 L88 75 M32 140 L88 140 M28 173 L92 173" fill="none" stroke="#7894a8" strokeWidth=".9"/>
-          <path d="M30 58 L22 54 L18 61 L27 68 M90 58 L98 54 L102 61 L93 68" fill="#526d80"/>
-          <path d="M14 83 Q6 81 6 92 L6 111 Q6 117 14 117 L17 112 L17 88Z M106 83 Q114 81 114 92 L114 111 Q114 117 106 117 L103 112 L103 88Z M14 151 Q6 149 6 160 L6 178 Q6 184 14 184 L19 178 L19 156Z M106 151 Q114 149 114 160 L114 178 Q114 184 106 184 L101 178 L101 156Z" fill="#0b141c" stroke="#71899b"/>
-          <path d="M45 77 L45 141 M75 77 L75 141 M29 141 L91 141" fill="none" stroke="#718da1" strokeDasharray="2 2"/>
-          <path d="M40 11 Q60 7 80 11 M40 207 Q60 213 80 207" fill="none" stroke="#c3d1db" strokeWidth="1.5"/>
-        </g> : side ? <g transform={view === "right" ? "translate(240 0) scale(-1 1)" : undefined} stroke={line} strokeWidth="1.3" strokeLinejoin="round">
-          <path d="M8 91 L14 76 Q18 69 31 66 L48 62 L65 42 Q74 31 91 29 L151 29 Q169 30 180 43 L198 64 L222 70 Q232 74 234 87 L231 101 Q226 108 213 108 L27 108 Q13 108 9 101Z" fill={body}/>
-          <path d="M54 61 L70 42 Q77 34 91 34 L116 34 L116 61Z M123 34 L150 34 Q165 35 175 47 L188 61Z" fill={glass}/>
-          <path d="M119 34 L119 104 M48 65 L48 101 M190 65 L190 101" fill="none" stroke="#718da1"/>
-          <path d="M14 78 L27 75 L37 81 L29 87 L12 87Z M218 77 L231 81 L230 91 L216 89Z" fill="#d9e7ee"/>
-          <path d="M11 92 L35 92 M207 93 L231 93" stroke="#c2d0da" strokeWidth="2"/>
-          <path d="M31 102 Q31 72 59 72 Q87 72 87 102 M157 102 Q157 72 185 72 Q213 72 213 102" fill="#0a141c" stroke="#879cad" strokeWidth="1.5"/>
-          <path d="M39 101 Q39 80 59 80 Q79 80 79 101 M165 101 Q165 80 185 80 Q205 80 205 101" fill="#344e61"/>
-          <path d="M48 87 L48 99 M190 87 L190 99 M91 31 L91 102 M151 31 L151 102" stroke="#8da5b7" strokeWidth=".8"/>
-          <path d="M102 65 L111 65 M135 65 L144 65" stroke="#d7e3eb" strokeWidth="1.5"/>
-          <path d="M22 108 L220 108" stroke="#d4e0e8" strokeWidth="1"/>
-        </g> : <g stroke={line} strokeWidth="1.3" strokeLinejoin="round">
-          <path d={view === "front" ? "M25 92 L29 53 Q34 25 55 18 L145 18 Q166 25 171 53 L175 92 Q168 106 151 108 L49 108 Q32 106 25 92Z" : "M25 38 Q32 22 49 20 L151 20 Q168 22 175 38 L171 82 Q166 105 145 110 L55 110 Q34 105 29 82Z"} fill={body}/>
-          <path d={view === "front" ? "M47 48 Q51 27 66 25 L134 25 Q149 27 153 48Z" : "M47 80 Q51 101 66 104 L134 104 Q149 101 153 80Z"} fill={glass}/>
-          <path d={view === "front" ? "M30 56 L53 49 L61 67 L35 79Z M170 56 L147 49 L139 67 L165 79Z" : "M30 39 L54 45 L61 28 L35 27Z M170 39 L146 45 L139 28 L165 27Z"} fill="#d8e8ef"/>
-          <path d={view === "front" ? "M45 79 L155 79 L148 91 L52 91Z" : "M45 50 L155 50 L148 38 L52 38Z"} fill="#1a2a36"/>
-          {view === "front" ? <>
-            <path d="M73 80 L127 80 L132 91 L68 91Z" fill="#0b151e" stroke="#7e98aa"/>
-            <path d="M78 83 L122 83 M78 87 L122 87" stroke="#91a9ba" strokeWidth="1.2"/>
-            <path d="M29 96 L54 99 M171 96 L146 99" stroke="#d7e4eb" strokeWidth="2"/>
-            <path d="M86 96 L114 96" stroke="#b5c7d4" strokeWidth="1.5"/>
-          </> : <>
-            <path d="M76 45 L124 45 L120 54 L80 54Z" fill="#0b151e" stroke="#7e98aa"/>
-            <path d="M35 89 L61 94 M165 89 L139 94" stroke="#d7e4eb" strokeWidth="2"/>
-            <path d="M88 96 L112 96" stroke="#b5c7d4" strokeWidth="1.5"/>
-          </>}
-          <path d="M25 92 Q60 100 100 100 Q140 100 175 92" fill="none" stroke="#718da1"/>
-          <path d="M36 108 L164 108" stroke="#d4e0e8" strokeWidth="1"/>
-        </g>}
-        {visible.map((mark, index) => <g key={index} onPointerDown={event => { event.stopPropagation(); setMarks(marks.filter((_, markIndex) => markIndex !== mark.sourceIndex)); }} style={{ cursor: "pointer" }}><circle cx={mark.x} cy={mark.y} r={top ? 4.2 : 4.5} fill={damageTypes.find(item => item.id === mark.type)?.color || activeColor} stroke="#fff" strokeWidth="1.3"/><circle cx={mark.x} cy={mark.y} r="1.1" fill="#fff"/><text x={mark.x} y={mark.y + 1.15} textAnchor="middle" fontSize="3.1" fontWeight="700" fill="#101820">{index + 1}</text></g>)}
+      <svg viewBox={`0 0 ${crop.width} ${crop.height}`} role="img" aria-label={`Mitsubishi Lancer IX, вид ${views.find(item => item.id === view)?.label}. Нажмите на место повреждения`} onPointerDown={addMark}>
+        <image href={LANCER_REFERENCE} x={-crop.x} y={-crop.y} width="1536" height="1040" preserveAspectRatio="none" />
+        {visible.map((mark, index) => <g key={mark.sourceIndex} onPointerDown={event => { event.stopPropagation(); setMarks(marks.filter((_, markIndex) => markIndex !== mark.sourceIndex)); }} style={{ cursor: "pointer" }}><circle cx={mark.displayX} cy={mark.displayY} r={view === "top" ? 11 : 9} fill={damageTypes.find(item => item.id === mark.type)?.color || activeColor} fillOpacity=".88" stroke="#fff" strokeWidth="2.5"/><circle cx={mark.displayX} cy={mark.displayY} r="2.5" fill="#fff"/><text x={mark.displayX} y={mark.displayY + 3} textAnchor="middle" fontSize="8" fontWeight="700" fill="#101820">{index + 1}</text></g>)}
       </svg>
       <span className="damage-map-hint">{views.find(item => item.id === view)?.label} · нажмите на кузов, чтобы добавить отметку; на маркер — чтобы удалить</span>
     </div>
     {marks.length > 0 && <div className="damage-map-list">{marks.map((mark, index) => <button type="button" key={index} onClick={() => setMarks(marks.filter((_, markIndex) => markIndex !== index))}><i style={{ background: damageTypes.find(item => item.id === mark.type)?.color }} />{damageTypes.find(item => item.id === mark.type)?.label} · {views.find(item => item.id === (mark.view || "top"))?.label} · точка {index + 1}<X size={13} /></button>)}<button type="button" className="damage-map-clear" onClick={() => setMarks([])}>Очистить карту</button></div>}
   </section>;
 }
+
+function cropForMarkWidth(view: DamageView, crops: Record<DamageView, { width: number }>) { return crops[view].width; }
+function cropForMarkHeight(view: DamageView, crops: Record<DamageView, { height: number }>) { return crops[view].height; }
 
 function ModalContent({ modal, setModal, selectedClient, selectedCar, editingClientId, editingCarId, clients, addClient, editClient, addOrEditCar, addWork, addAppointment, openEditClient, openEditCar, deleteClient, openCar, openWork, updateWorkStatus, deleteWork, selectCar, workPrices, setWorkPrices, workCosts, setWorkCosts, customServiceNames, setCustomServiceNames, serviceCategory, setServiceCategory, carPhoto, setCarPhoto, workClientId, setWorkClientId, workCarId, setWorkCarId, workNewClient, setWorkNewClient, damageMarks, setDamageMarks, damageType, setDamageType, appointmentClientId, setAppointmentClientId, appointmentCarId, setAppointmentCarId, appointmentNewClient, setAppointmentNewClient, appointmentService, setAppointmentService, appointmentCustomService, setAppointmentCustomService, appointmentPrice, setAppointmentPrice, appointmentServicePrices, setAppointmentServicePrices, appointmentServiceCosts, setAppointmentServiceCosts, appointmentCustomServiceNames, setAppointmentCustomServiceNames }: any) {
   useEffect(() => { if (modal === "work") { setDamageMarks([]); setDamageType("dent"); } }, [modal]);
