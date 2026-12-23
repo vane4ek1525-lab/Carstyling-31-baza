@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import Home from "./pages/Home";
+import SecurityGate from "./components/SecurityGate";
 import "./index.css";
 
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -24,7 +25,9 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 
 createRoot(document.getElementById("root")!).render(
   <Boundary>
-    <Home />
+    <SecurityGate>
+      <Home />
+    </SecurityGate>
   </Boundary>
 );
 
