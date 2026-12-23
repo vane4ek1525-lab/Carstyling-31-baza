@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Regenerate lockfile for the pinned package manifest
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Apply compatible updates without forcing major versions
         run: npm audit fix --no-fund || true
       - name: Verify the resulting lockfile
