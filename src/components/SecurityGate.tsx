@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { createSecureVault, hasSecureVault, lockSecureVault, unlockSecureVault } from "@/lib/secure-storage";
+import { createSecureVault, flushSecureVault, hasSecureVault, lockSecureVault, unlockSecureVault } from "@/lib/secure-storage";
 import { migrateLegacyCache } from "@/lib/github";
 import { lockSession, restoreSession } from "@/lib/trpc";
 
@@ -33,8 +33,22 @@ export default function SecurityGate({ children }: { children: ReactNode }) {
         setMode("unlocked");
       });
     };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === "carstyling31-lock-signal" && event.newValue) handleLock();
+    };
+    const flushWhenHidden = () => {
+      if (document.visibilityState === "hidden") void flushSecureVault();
+    };
     window.addEventListener("carstyling31-lock", handleLock);
-    return () => window.removeEventListener("carstyling31-lock", handleLock);
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("pagehide", flushSecureVault);
+    document.addEventListener("visibilitychange", flushWhenHidden);
+    return () => {
+      window.removeEventListener("carstyling31-lock", handleLock);
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("pagehide", flushSecureVault);
+      document.removeEventListener("visibilitychange", flushWhenHidden);
+    };
   }, [mode]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
