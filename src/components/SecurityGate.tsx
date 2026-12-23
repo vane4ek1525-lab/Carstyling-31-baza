@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { createSecureVault, flushSecureVault, hasSecureVault, lockSecureVault, resetSecureVault, unlockSecureVault } from "@/lib/secure-storage";
+import { createSecureVault, discardSecureVaultUnlock, flushSecureVault, hasSecureVault, lockSecureVault, resetSecureVault, unlockSecureVault } from "@/lib/secure-storage";
 import { migrateLegacyCache } from "@/lib/github";
 import { lockSession, restoreSession } from "@/lib/trpc";
 
@@ -99,7 +99,10 @@ export default function SecurityGate({ children }: { children: ReactNode }) {
       setConfirmPin("");
       setMode("unlocked");
     } catch (e) {
-      if (mode === "setup" && await hasSecureVault().catch(() => false)) setMode("locked");
+      if (await hasSecureVault().catch(() => false)) {
+        discardSecureVaultUnlock();
+        if (mode === "setup") setMode("locked");
+      }
       setError(e instanceof Error ? e.message : "Не удалось открыть защищённое хранилище.");
     } finally {
       setPending(false);
