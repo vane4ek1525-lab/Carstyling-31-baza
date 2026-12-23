@@ -1,0 +1,43 @@
+name: Telegram appointment reminders
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-appointment-reminders
+  cancel-in-progress: false
+
+jobs:
+  send-reminders:
+    name: Check appointments and send Telegram reminders
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout private repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore Telegram delivery state
+        uses: actions/cache@v4
+        with:
+          path: .telegram-state
+          key: telegram-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            telegram-state-
+
+      - name: Send reminders
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TELEGRAM_STATE_PATH: .telegram-state/state.json
+        run: python scripts/telegram_reminders.py
+
