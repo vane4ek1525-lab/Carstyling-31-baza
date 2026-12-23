@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { trpc, useOnline, connectGithub, disconnectGithub, getRepoName } from "@/lib/trpc";
+import { secureGetItem, secureSetItem, secureRemoveItem } from "@/lib/secure-storage";
 import { applyNeon } from "@/lib/color";
 import LANCER_REFERENCE from "../lancer9-reference.jpeg.png";
 
@@ -104,7 +105,7 @@ function cloudDataFingerprint(data: { clients: unknown; appointments: unknown; s
 }
 function readPendingSync(): PendingSync | null {
   try {
-    const value = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || "null");
+    const value = JSON.parse(secureGetItem(PENDING_SYNC_KEY) || "null");
     return value && Array.isArray(value.clients) && Array.isArray(value.appointments) ? { ...value, studioSettings: value.studioSettings || null, uiSettings: normalizeUiSettings(value.uiSettings), uiSettingsUpdatedAt: typeof value.uiSettingsUpdatedAt === "string" ? value.uiSettingsUpdatedAt : null } : null;
   } catch { return null; }
 }
@@ -152,9 +153,9 @@ function workMonthKey(value: string) { if (/^\d{4}-\d{2}-\d{2}$/.test(value)) re
 function compressCarPhoto(file: File): Promise<string> { return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => { const image = new Image(); image.onload = () => { const scale = Math.min(1, 640 / image.width, 420 / image.height); const canvas = document.createElement("canvas"); canvas.width = Math.max(1, Math.round(image.width * scale)); canvas.height = Math.max(1, Math.round(image.height * scale)); canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height); resolve(canvas.toDataURL("image/jpeg", 0.74)); }; image.onerror = reject; image.src = String(reader.result); }; reader.onerror = reject; reader.readAsDataURL(file); }); }
 
 export default function Home() {
-  const [clients, setClients] = useState<Client[]>(() => { try { const pending = readPendingSync(); const cached = JSON.parse(localStorage.getItem("carstyling31-clients") || "null"); return withoutDemoClients(pending?.clients || (Array.isArray(cached) ? cached : seed)); } catch { return seed; } });
-  const [appointments, setAppointments] = useState<Appointment[]>(() => { try { const pending = readPendingSync(); return pending?.appointments || JSON.parse(localStorage.getItem("carstyling31-appointments") || "[]"); } catch { return []; } });
-  const [studioSettings, setStudioSettings] = useState<StudioSettings>(() => { try { const pending = readPendingSync(); const cached = JSON.parse(localStorage.getItem("carstyling31-studio") || "null"); return normalizeStudioSettings(pending?.studioSettings || cached || defaultStudioSettings); } catch { return defaultStudioSettings; } });
+  const [clients, setClients] = useState<Client[]>(() => { try { const pending = readPendingSync(); const cached = JSON.parse(secureGetItem("carstyling31-clients") || "null"); return withoutDemoClients(pending?.clients || (Array.isArray(cached) ? cached : seed)); } catch { return seed; } });
+  const [appointments, setAppointments] = useState<Appointment[]>(() => { try { const pending = readPendingSync(); return pending?.appointments || JSON.parse(secureGetItem("carstyling31-appointments") || "[]"); } catch { return []; } });
+  const [studioSettings, setStudioSettings] = useState<StudioSettings>(() => { try { const pending = readPendingSync(); const cached = JSON.parse(secureGetItem("carstyling31-studio") || "null"); return normalizeStudioSettings(pending?.studioSettings || cached || defaultStudioSettings); } catch { return defaultStudioSettings; } });
   const [activeNav, setActiveNav] = useState("overview");
   const [selectedClientId, setSelectedClientId] = useState(1);
   const [selectedCarId, setSelectedCarId] = useState(11);
@@ -174,9 +175,9 @@ export default function Home() {
   const [editingCarId, setEditingCarId] = useState<number | null>(null);
   const [calendarMonth, setCalendarMonth] = useState(new Date(2026, 11, 1));
   const [calendarDateDetails, setCalendarDateDetails] = useState<string | null>(null);
-  const [neonColor, setNeonColor] = useState(() => readPendingSync()?.neonColor || localStorage.getItem("carstyling31-neon-color") || "#69f4ed");
-  const [uiSettings, setUiSettings] = useState<UiSettings>(() => { try { return normalizeUiSettings(JSON.parse(localStorage.getItem("carstyling31-ui-settings") || "null")); } catch { return defaultUiSettings; } });
-  const [uiSettingsUpdatedAt, setUiSettingsUpdatedAt] = useState<string | null>(() => readPendingSync()?.uiSettingsUpdatedAt || localStorage.getItem("carstyling31-ui-settings-updated-at") || null);
+  const [neonColor, setNeonColor] = useState(() => readPendingSync()?.neonColor || secureGetItem("carstyling31-neon-color") || "#69f4ed");
+  const [uiSettings, setUiSettings] = useState<UiSettings>(() => { try { return normalizeUiSettings(JSON.parse(secureGetItem("carstyling31-ui-settings") || "null")); } catch { return defaultUiSettings; } });
+  const [uiSettingsUpdatedAt, setUiSettingsUpdatedAt] = useState<string | null>(() => readPendingSync()?.uiSettingsUpdatedAt || secureGetItem("carstyling31-ui-settings-updated-at") || null);
   const [workFilter, setWorkFilter] = useState<"Все" | WorkStatus>("Все");
   const [workClientId, setWorkClientId] = useState(1);
   const [workCarId, setWorkCarId] = useState(11);
@@ -211,7 +212,7 @@ export default function Home() {
   const enqueueCloudSave = (payload: Omit<PendingSync, "baseVersion">) => {
     const pending: PendingSync = { ...payload, uiSettingsUpdatedAt: payload.uiSettingsUpdatedAt ?? uiSettingsUpdatedAt, baseVersion: appliedCloudVersion.current === "migration-pending" ? null : appliedCloudVersion.current };
     pendingSyncRef.current = pending;
-    localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(pending));
+    secureSetItem(PENDING_SYNC_KEY, JSON.stringify(pending));
     setSyncStatus("saving");
     setSyncError("");
     saveQueueRef.current = saveQueueRef.current.catch(() => undefined).then(async () => {
@@ -219,7 +220,7 @@ export default function Home() {
       const current = readPendingSync();
       if (current && samePendingData(current, pending)) {
         pendingSyncRef.current = null;
-        localStorage.removeItem(PENDING_SYNC_KEY);
+        secureRemoveItem(PENDING_SYNC_KEY);
       }
       setSyncStatus(readPendingSync() ? "saving" : "idle");
       setSyncError("");
@@ -239,7 +240,7 @@ export default function Home() {
   }, [syncError]);
   const saveStudioSettings = (next: StudioSettings, immediate = false, nextNeonColor = neonColor) => {
     setStudioSettings(next);
-    localStorage.setItem("carstyling31-studio", JSON.stringify(next));
+    secureSetItem("carstyling31-studio", JSON.stringify(next));
     if (studioSaveTimerRef.current) clearTimeout(studioSaveTimerRef.current);
     const persistSettings = () => { if (authQuery.data && appliedCloudVersion.current) enqueueCloudSave({ clients: clientsRef.current, appointments: appointmentsRef.current, studioSettings: next, neonColor: nextNeonColor, uiSettings, uiSettingsUpdatedAt }); };
     if (immediate) persistSettings();
@@ -251,8 +252,8 @@ export default function Home() {
     const changedAt = new Date().toISOString();
     setUiSettings(next);
     setUiSettingsUpdatedAt(changedAt);
-    localStorage.setItem("carstyling31-ui-settings", JSON.stringify(next));
-    localStorage.setItem("carstyling31-ui-settings-updated-at", changedAt);
+    secureSetItem("carstyling31-ui-settings", JSON.stringify(next));
+    secureSetItem("carstyling31-ui-settings-updated-at", changedAt);
     if (uiSaveTimerRef.current) clearTimeout(uiSaveTimerRef.current);
     uiSaveTimerRef.current = setTimeout(() => {
       if (authQuery.data && appliedCloudVersion.current) enqueueCloudSave({ clients: clientsRef.current, appointments: appointmentsRef.current, studioSettings, neonColor, uiSettings: next, uiSettingsUpdatedAt: changedAt });
@@ -279,8 +280,8 @@ export default function Home() {
   const totalRevenue = allWorks.reduce((sum, item) => sum + workTotal(item.work), 0);
   const totalExpenses = allWorks.reduce((sum, item) => sum + workExpenses(item.work), 0);
   const totalProfit = totalRevenue - totalExpenses;
-  const persist = (next: Client[]) => { clientsRef.current = next; setClients(next); localStorage.setItem("carstyling31-clients", JSON.stringify(next)); if (authQuery.data && appliedCloudVersion.current) enqueueCloudSave({ clients: next, appointments: appointmentsRef.current, studioSettings, neonColor, uiSettings, uiSettingsUpdatedAt }); };
-  const persistAppointments = (next: Appointment[]) => { appointmentsRef.current = next; setAppointments(next); localStorage.setItem("carstyling31-appointments", JSON.stringify(next)); if (authQuery.data && appliedCloudVersion.current) enqueueCloudSave({ clients: clientsRef.current, appointments: next, studioSettings, neonColor, uiSettings, uiSettingsUpdatedAt }); };
+  const persist = (next: Client[]) => { clientsRef.current = next; setClients(next); secureSetItem("carstyling31-clients", JSON.stringify(next)); if (authQuery.data && appliedCloudVersion.current) enqueueCloudSave({ clients: next, appointments: appointmentsRef.current, studioSettings, neonColor, uiSettings, uiSettingsUpdatedAt }); };
+  const persistAppointments = (next: Appointment[]) => { appointmentsRef.current = next; setAppointments(next); secureSetItem("carstyling31-appointments", JSON.stringify(next)); if (authQuery.data && appliedCloudVersion.current) enqueueCloudSave({ clients: clientsRef.current, appointments: next, studioSettings, neonColor, uiSettings, uiSettingsUpdatedAt }); };
   useEffect(() => { applyNeon(neonColor); }, [neonColor]);
   useEffect(() => {
     if (!authQuery.data || !cloudData.isSuccess || appliedCloudVersion.current !== null) return;
@@ -313,13 +314,13 @@ export default function Home() {
       setNeonColor(remoteNeonColor);
       setUiSettings(remoteUiSettings);
     setUiSettingsUpdatedAt(remoteUiSettingsUpdatedAt);
-    if (remoteUiSettingsUpdatedAt) localStorage.setItem("carstyling31-ui-settings-updated-at", remoteUiSettingsUpdatedAt);
-    else localStorage.removeItem("carstyling31-ui-settings-updated-at");
-      localStorage.setItem("carstyling31-clients", JSON.stringify(remoteClients));
-      localStorage.setItem("carstyling31-appointments", JSON.stringify(remoteAppointments));
-      localStorage.setItem("carstyling31-studio", JSON.stringify(remoteStudioSettings));
-      localStorage.setItem("carstyling31-neon-color", remoteNeonColor);
-      localStorage.setItem("carstyling31-ui-settings", JSON.stringify(remoteUiSettings));
+    if (remoteUiSettingsUpdatedAt) secureSetItem("carstyling31-ui-settings-updated-at", remoteUiSettingsUpdatedAt);
+    else secureRemoveItem("carstyling31-ui-settings-updated-at");
+      secureSetItem("carstyling31-clients", JSON.stringify(remoteClients));
+      secureSetItem("carstyling31-appointments", JSON.stringify(remoteAppointments));
+      secureSetItem("carstyling31-studio", JSON.stringify(remoteStudioSettings));
+      secureSetItem("carstyling31-neon-color", remoteNeonColor);
+      secureSetItem("carstyling31-ui-settings", JSON.stringify(remoteUiSettings));
       if (rawRemoteClients.length !== remoteClients.length || remoteAppointments.length !== (cloudData.data.appointments as Appointment[]).length) {
         enqueueCloudSave({ clients: remoteClients, appointments: remoteAppointments, studioSettings: remoteStudioSettings, neonColor: remoteNeonColor, uiSettings: remoteUiSettings, uiSettingsUpdatedAt: remoteUiSettingsUpdatedAt });
       } else if (pending) {
@@ -361,13 +362,13 @@ export default function Home() {
     setNeonColor(remoteNeonColor);
     setUiSettings(remoteUiSettings);
     setUiSettingsUpdatedAt(remoteUiSettingsUpdatedAt);
-    if (remoteUiSettingsUpdatedAt) localStorage.setItem("carstyling31-ui-settings-updated-at", remoteUiSettingsUpdatedAt);
-    else localStorage.removeItem("carstyling31-ui-settings-updated-at");
-    localStorage.setItem("carstyling31-clients", JSON.stringify(remoteClients));
-    localStorage.setItem("carstyling31-appointments", JSON.stringify(remoteAppointments));
-    localStorage.setItem("carstyling31-studio", JSON.stringify(remoteStudioSettings));
-    localStorage.setItem("carstyling31-neon-color", remoteNeonColor);
-    localStorage.setItem("carstyling31-ui-settings", JSON.stringify(remoteUiSettings));
+    if (remoteUiSettingsUpdatedAt) secureSetItem("carstyling31-ui-settings-updated-at", remoteUiSettingsUpdatedAt);
+    else secureRemoveItem("carstyling31-ui-settings-updated-at");
+    secureSetItem("carstyling31-clients", JSON.stringify(remoteClients));
+    secureSetItem("carstyling31-appointments", JSON.stringify(remoteAppointments));
+    secureSetItem("carstyling31-studio", JSON.stringify(remoteStudioSettings));
+    secureSetItem("carstyling31-neon-color", remoteNeonColor);
+    secureSetItem("carstyling31-ui-settings", JSON.stringify(remoteUiSettings));
     if (rawRemoteClients.length !== remoteClients.length || rawRemoteAppointments.length !== remoteAppointments.length || pending) {
       enqueueCloudSave({ clients: remoteClients, appointments: remoteAppointments, studioSettings: remoteStudioSettings, neonColor: remoteNeonColor, uiSettings: remoteUiSettings, uiSettingsUpdatedAt: remoteUiSettingsUpdatedAt });
     }
@@ -477,7 +478,7 @@ export default function Home() {
       {activeNav === "cars" && <section className="panel full-panel"><div className="panel-head"><div><h2>Автомобили клиентов</h2><p>Нажмите на автомобиль, чтобы открыть клиента и историю работ</p></div></div><div className="cars-grid">{clients.flatMap(client => client.cars.map(car => carCard(client, car)))}{!clients.some(c => c.cars.length) && <div className="empty-history"><CarFront size={28} /><strong>Автомобилей пока нет</strong></div>}</div></section>}
       {activeNav === "history" && <section className="panel full-panel"><div className="panel-head"><div><h2>История работ</h2><p>Все работы с возможностью изменить рабочий статус</p></div><select className="history-filter" value={workFilter} onChange={e => setWorkFilter(e.target.value as "Все" | WorkStatus)}><option>Все</option>{statuses.map(status => <option key={status}>{status}</option>)}</select></div><div className="history-table">{visibleWorks.map(({ client, car, work }) => <div className="history-row" key={work.id} onClick={() => openClientDetail(client, car.id)}><div><strong>{client.name}</strong><span>{car.brand} {car.model} · {car.plate}</span></div><div className="history-services">{work.services.slice(0, 2).map(s => s.name).join(", ")}</div><div><select className="history-status-select" value={work.status || "Выполнено"} onClick={e => e.stopPropagation()} onChange={e => updateAnyWorkStatus(work.id, e.target.value as WorkStatus)}>{statuses.map(status => <option key={status}>{status}</option>)}</select></div><strong>{work.status === "Отменено" ? "Не учитывается" : money(workTotal(work))}</strong></div>)}{!visibleWorks.length && <div className="empty-history"><ClipboardList size={28} /><strong>Работ с таким статусом нет</strong></div>}</div></section>}
       {activeNav === "calendar" && <CalendarView month={calendarMonth} setMonth={setCalendarMonth} appointments={appointments.filter(a => a.status === "Запланирована")} clients={clients} onAdd={openAppointment} onDayClick={setCalendarDateDetails} onStatusChange={updateAppointmentStatus} />}
-      {activeNav === "settings" && <section className="panel settings-page"><div className="panel-head"><div><h2>Настройки кабинета</h2><p>Данные студии и рабочие параметры</p></div></div><form onSubmit={e => { e.preventDefault(); saveStudioSettings(studioSettings, true); localStorage.setItem("carstyling31-neon-color", neonColor); }}><div className="ui-customizer-subhead">Telegram-напоминания</div><label>Имя Telegram-бота<input value={studioSettings.telegramBotUsername} onChange={e => saveStudioSettings({ ...studioSettings, telegramBotUsername: e.target.value.replace(/^@/, "").trim() })} placeholder="Например, CarStyling31Bot" /></label><label className="settings-check"><input type="checkbox" checked={studioSettings.telegramEnabled} onChange={e => saveStudioSettings({ ...studioSettings, telegramEnabled: e.target.checked }, true)} /> Включить напоминания за 24 часа</label><label>Шаблон сообщения клиенту<textarea rows={5} value={studioSettings.telegramMessageTemplate} onChange={e => saveStudioSettings({ ...studioSettings, telegramMessageTemplate: e.target.value })} /></label><p className="settings-help">Переменные: {`{name}`} — имя, {`{date}`} — дата, {`{time}`} — время, {`{services}`} — услуги с ценами, {`{total}`} — итог. Токен бота хранится отдельно в секретах GitHub.</p><label>Телефон студии<input name="phone" value={studioSettings.phone} onChange={e => saveStudioSettings({ ...studioSettings, phone: e.target.value })} /></label><label>Город<input name="city" value={studioSettings.city} onChange={e => saveStudioSettings({ ...studioSettings, city: e.target.value })} /></label><div className="neon-settings-card"><div><strong>Цвет неоновой подсветки</strong><span>Меню, активные карточки и акценты интерфейса</span></div><div className="neon-color-control"><input aria-label="Выбрать цвет неоновой подсветки" type="color" value={neonColor} onChange={e => { const color = e.target.value; setNeonColor(color); localStorage.setItem("carstyling31-neon-color", color); saveStudioSettings(studioSettings, false, color); }} /><code>{neonColor.toUpperCase()}</code></div></div><div className="service-rates-settings">
+      {activeNav === "settings" && <section className="panel settings-page"><div className="panel-head"><div><h2>Настройки кабинета</h2><p>Данные студии и рабочие параметры</p></div></div><form onSubmit={e => { e.preventDefault(); saveStudioSettings(studioSettings, true); secureSetItem("carstyling31-neon-color", neonColor); }}><div className="ui-customizer-subhead">Telegram-напоминания</div><label>Имя Telegram-бота<input value={studioSettings.telegramBotUsername} onChange={e => saveStudioSettings({ ...studioSettings, telegramBotUsername: e.target.value.replace(/^@/, "").trim() })} placeholder="Например, CarStyling31Bot" /></label><label className="settings-check"><input type="checkbox" checked={studioSettings.telegramEnabled} onChange={e => saveStudioSettings({ ...studioSettings, telegramEnabled: e.target.checked }, true)} /> Включить напоминания за 24 часа</label><label>Шаблон сообщения клиенту<textarea rows={5} value={studioSettings.telegramMessageTemplate} onChange={e => saveStudioSettings({ ...studioSettings, telegramMessageTemplate: e.target.value })} /></label><p className="settings-help">Переменные: {`{name}`} — имя, {`{date}`} — дата, {`{time}`} — время, {`{services}`} — услуги с ценами, {`{total}`} — итог. Токен бота хранится отдельно в секретах GitHub.</p><label>Телефон студии<input name="phone" value={studioSettings.phone} onChange={e => saveStudioSettings({ ...studioSettings, phone: e.target.value })} /></label><label>Город<input name="city" value={studioSettings.city} onChange={e => saveStudioSettings({ ...studioSettings, city: e.target.value })} /></label><div className="neon-settings-card"><div><strong>Цвет неоновой подсветки</strong><span>Меню, активные карточки и акценты интерфейса</span></div><div className="neon-color-control"><input aria-label="Выбрать цвет неоновой подсветки" type="color" value={neonColor} onChange={e => { const color = e.target.value; setNeonColor(color); secureSetItem("carstyling31-neon-color", color); saveStudioSettings(studioSettings, false, color); }} /><code>{neonColor.toUpperCase()}</code></div></div><div className="service-rates-settings">
   <div className="ui-customizer-subhead">Тарифы расхода материалов</div>
   <div className="service-rate-grid">
     <label>Плёнка — цена за 1 м²<input type="number" min="0" step="0.01" value={studioSettings.filmRate} onChange={e => saveStudioSettings({ ...studioSettings, filmRate: Math.max(0, Number(e.target.value) || 0) })} /></label>
@@ -503,7 +504,7 @@ export default function Home() {
   <div className="ui-customizer-subhead">Блоки главной страницы</div>
   {([{ id: "stats", label: "Карточки показателей" }, { id: "overview", label: "Быстрый доступ и ближайшие записи" }, { id: "analytics", label: "Финансовая аналитика" }] as const).map(item => <label className="settings-check" key={item.id}><input type="checkbox" checked={uiSettings.dashboardVisible[item.id] !== false} onChange={e => updateUiSettings({ ...uiSettings, dashboardVisible: { ...uiSettings.dashboardVisible, [item.id]: e.target.checked } })} /> {item.label}</label>)}
   <div className="ui-order-editor">{([{ id: "stats", label: "Карточки показателей" }, { id: "overview", label: "Быстрый доступ и ближайшие записи" }, { id: "analytics", label: "Финансовая аналитика" }] as const).map(item => <div className="ui-order-row" key={item.id}><span>{item.label}</span><div><button type="button" className="icon-btn" onClick={() => moveDashboardBlock(item.id, -1)} aria-label={`Переместить ${item.label} выше`}>↑</button><button type="button" className="icon-btn" onClick={() => moveDashboardBlock(item.id, 1)} aria-label={`Переместить ${item.label} ниже`}>↓</button></div></div>)}</div>
-</div><label className="settings-check"><input type="checkbox" defaultChecked /> Показывать подсказки в формах</label><button className="primary-btn" type="submit">Сохранить настройки</button><div className="settings-export"><div><strong>Резервный экспорт базы</strong><span>Клиенты, автомобили, история работ и траты в CSV для Excel</span></div><button className="outline-btn" type="button" onClick={exportDatabaseCsv}>Скачать CSV</button></div><div className="settings-export"><div><strong>Облако GitHub</strong><span>{getRepoName() || "не подключено"} · данные хранятся на устройстве и синхронизируются при наличии сети</span></div><button className="outline-btn" type="button" onClick={() => { if (window.confirm("Выйти из кабинета на этом устройстве? Данные в облаке останутся. Несинхронизированные изменения на этом устройстве пропадут.")) { disconnectGithub(); window.location.reload(); } }}>Выйти</button></div></form></section>}
+</div><label className="settings-check"><input type="checkbox" defaultChecked /> Показывать подсказки в формах</label><button className="primary-btn" type="submit">Сохранить настройки</button><div className="settings-export"><div><strong>Резервный экспорт базы</strong><span>Клиенты, автомобили, история работ и траты в CSV для Excel</span></div><button className="outline-btn" type="button" onClick={exportDatabaseCsv}>Скачать CSV</button></div><div className="settings-export"><div><strong>Облако GitHub</strong><span>{getRepoName() || "не подключено"} · данные хранятся на устройстве и синхронизируются при наличии сети</span></div><button className="outline-btn" type="button" onClick={() => { if (window.confirm("Выйти из кабинета на этом устройстве? Данные в облаке останутся. Несинхронизированные изменения на этом устройстве пропадут.")) { disconnectGithub(); window.location.reload(); } }}>Выйти</button></div><div className="settings-export"><div><strong>Защита приложения</strong><span>Заблокировать доступ к базе на этом устройстве</span></div><button className="outline-btn" type="button" onClick={() => window.dispatchEvent(new Event("carstyling31-lock"))}>Заблокировать</button></div></form></section>}
     </main>
     {financeOpen && <FinanceModal month={financeMonth} setMonth={setFinanceMonth} records={allWorks} onClose={() => setFinanceOpen(false)} />}
     {modal && <ModalContent modal={modal} setModal={setModal} selectedClient={selectedClient} selectedCar={selectedCar} editingClientId={editingClientId} editingCarId={editingCarId} clients={clients} addClient={addClient} editClient={editClient} addOrEditCar={addOrEditCar} addWork={addWork} addAppointment={addAppointment} openEditClient={openEditClient} openEditCar={openEditCar} deleteClient={deleteClient} openCar={openCar} openWork={openWork} updateWorkStatus={updateWorkStatus} deleteWork={deleteWork} selectCar={setSelectedCarId} workPrices={workPrices} setWorkPrices={setWorkPrices} workCosts={workCosts} setWorkCosts={setWorkCosts} customServiceNames={customServiceNames} setCustomServiceNames={setCustomServiceNames} serviceCategory={serviceCategory} setServiceCategory={setServiceCategory} carPhoto={carPhoto} setCarPhoto={setCarPhoto} workClientId={workClientId} setWorkClientId={(id: number) => { setWorkClientId(id); setWorkCarId(clients.find(c => c.id === id)?.cars[0]?.id || 0); }} workCarId={workCarId} setWorkCarId={setWorkCarId} workNewClient={workNewClient} setWorkNewClient={setWorkNewClient} damageMarks={damageMarks} setDamageMarks={setDamageMarks} damageType={damageType} setDamageType={setDamageType} appointmentClientId={appointmentClientId} setAppointmentClientId={(id: number) => { setAppointmentClientId(id); setAppointmentCarId(clients.find(c => c.id === id)?.cars[0]?.id || 0); }} appointmentCarId={appointmentCarId} setAppointmentCarId={setAppointmentCarId} appointmentNewClient={appointmentNewClient} setAppointmentNewClient={setAppointmentNewClient} appointmentService={appointmentService} setAppointmentService={setAppointmentService} appointmentCustomService={appointmentCustomService} setAppointmentCustomService={setAppointmentCustomService} appointmentPrice={appointmentPrice} setAppointmentPrice={setAppointmentPrice} appointmentServicePrices={appointmentServicePrices} setAppointmentServicePrices={setAppointmentServicePrices} appointmentServiceCosts={appointmentServiceCosts} setAppointmentServiceCosts={setAppointmentServiceCosts} appointmentCustomServiceNames={appointmentCustomServiceNames} setAppointmentCustomServiceNames={setAppointmentCustomServiceNames} activeServiceCategories={activeServiceCategories} renderServiceOptions={renderServiceOptions} workDimensions={workDimensions} appointmentServiceDimensions={appointmentServiceDimensions} studioSettings={studioSettings} createTelegramLink={createTelegramLink} />}{calendarDateDetails && <DayAppointmentsModal date={calendarDateDetails} appointments={appointments.filter(appointment => appointment.status === "Запланирована")} clients={clients} onClose={() => setCalendarDateDetails(null)} onStatusChange={updateAppointmentStatus} />}
