@@ -1,3 +1,4 @@
+import { secureStorage, encryptLocalValue, decryptLocalValue, isVaultUnlocked } from "./secure-storage";
 // Хранилище данных в приватном репозитории GitHub (файл data.json) через GitHub API.
 export type GhConfig = { repo: string; token: string; path: string };
 export type RemoteData = {
@@ -17,15 +18,15 @@ const TIMEOUT_MS = 20000;
 
 export function loadConfig(): GhConfig | null {
   try {
-    const v = JSON.parse(localStorage.getItem(CFG_KEY) || "null");
+    const v = JSON.parse(secureStorage.getItem(CFG_KEY) || "null");
     return v && v.repo && v.token ? { repo: v.repo, token: v.token, path: v.path || "data.json" } : null;
   } catch {
     return null;
   }
 }
 export function storeConfig(cfg: GhConfig | null) {
-  if (cfg) localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-  else localStorage.removeItem(CFG_KEY);
+  if (cfg) secureStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  else secureStorage.removeItem(CFG_KEY);
 }
 
 // ---- IndexedDB: офлайн-копия облачных данных ----
@@ -38,11 +39,25 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 export async function cacheGet(): Promise<RemoteData | null> {
+  if (!isVaultUnlocked()) return null;
   try {
     const db = await openDb();
     return await new Promise(resolve => {
       const r = db.transaction("kv").objectStore("kv").get("remote");
-      r.onsuccess = () => resolve((r.result as RemoteData) || null);
+      r.onsuccess = () => {
+        const value = r.result;
+        if (typeof value === "string" && value.startsWith("enc:v1:")) {
+          try { resolve(JSON.parse(decryptLocalValue(value, "indexeddb:remote")) as RemoteData); }
+          catch { resolve(null); }
+          return;
+        }
+        if (value && typeof value === "object") {
+          const legacy = value as RemoteData;
+          void cacheSet(legacy).then(() => resolve(legacy));
+          return;
+        }
+        resolve(null);
+      };
       r.onerror = () => resolve(null);
     });
   } catch {
@@ -54,8 +69,11 @@ export async function cacheSet(data: RemoteData | null) {
     const db = await openDb();
     await new Promise<void>(resolve => {
       const tx = db.transaction("kv", "readwrite");
-      if (data) tx.objectStore("kv").put(data, "remote");
-      else tx.objectStore("kv").delete("remote");
+      if (data && isVaultUnlocked()) {
+        tx.objectStore("kv").put(encryptLocalValue(JSON.stringify(data), "indexeddb:remote"), "remote");
+      } else if (!data) {
+        tx.objectStore("kv").delete("remote");
+      }
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     });
