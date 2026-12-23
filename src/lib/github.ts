@@ -11,21 +11,23 @@ export type RemoteData = {
 };
 export type Payload = Omit<RemoteData, "updatedAt">;
 
+import { secureGetItem, secureSetItem, secureRemoveItem, encryptLocalValue, decryptLocalValue, isEncryptedLocalValue } from "./secure-storage";
+
 const API = "https://api.github.com";
 const CFG_KEY = "carstyling31-gh-config";
 const TIMEOUT_MS = 20000;
 
 export function loadConfig(): GhConfig | null {
   try {
-    const v = JSON.parse(localStorage.getItem(CFG_KEY) || "null");
+    const v = JSON.parse(secureGetItem(CFG_KEY) || "null");
     return v && v.repo && v.token ? { repo: v.repo, token: v.token, path: v.path || "data.json" } : null;
   } catch {
     return null;
   }
 }
 export function storeConfig(cfg: GhConfig | null) {
-  if (cfg) localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-  else localStorage.removeItem(CFG_KEY);
+  if (cfg) secureSetItem(CFG_KEY, JSON.stringify(cfg));
+  else secureRemoveItem(CFG_KEY);
 }
 
 // ---- IndexedDB: офлайн-копия облачных данных ----
@@ -40,11 +42,17 @@ function openDb(): Promise<IDBDatabase> {
 export async function cacheGet(): Promise<RemoteData | null> {
   try {
     const db = await openDb();
-    return await new Promise(resolve => {
+    const stored = await new Promise<unknown>(resolve => {
       const r = db.transaction("kv").objectStore("kv").get("remote");
-      r.onsuccess = () => resolve((r.result as RemoteData) || null);
+      r.onsuccess = () => resolve(r.result ?? null);
       r.onerror = () => resolve(null);
     });
+    if (!stored || typeof stored !== "object") return null;
+    if (isEncryptedLocalValue(stored)) return await decryptLocalValue<RemoteData>(stored);
+    // Migrate an older plaintext IndexedDB cache to encrypted storage on first unlock.
+    const legacy = stored as RemoteData;
+    await cacheSet(legacy);
+    return legacy;
   } catch {
     return null;
   }
@@ -52,9 +60,10 @@ export async function cacheGet(): Promise<RemoteData | null> {
 export async function cacheSet(data: RemoteData | null) {
   try {
     const db = await openDb();
+    const encrypted = data ? await encryptLocalValue(data) : null;
     await new Promise<void>(resolve => {
       const tx = db.transaction("kv", "readwrite");
-      if (data) tx.objectStore("kv").put(data, "remote");
+      if (encrypted) tx.objectStore("kv").put(encrypted, "remote");
       else tx.objectStore("kv").delete("remote");
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
@@ -62,6 +71,9 @@ export async function cacheSet(data: RemoteData | null) {
   } catch {
     /* кэш необязателен */
   }
+}
+export async function migrateLegacyCache() {
+  await cacheGet();
 }
 
 // ---- утилиты ----
