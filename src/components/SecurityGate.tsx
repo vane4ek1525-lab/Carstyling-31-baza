@@ -73,6 +73,7 @@ export default function SecurityGate({ children }: { children: ReactNode }) {
       setConfirmPin("");
       setMode("unlocked");
     } catch (e) {
+      if (mode === "setup" && hasSecureVault()) setMode("locked");
       setError(e instanceof Error ? e.message : "Не удалось открыть защищённое хранилище.");
     } finally {
       setPending(false);
