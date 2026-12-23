@@ -1,0 +1,27 @@
+name: Temporary npm lockfile bootstrap
+
+on:
+  push:
+    branches:
+      - security/dependabot-codeql
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate-lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Generate npm lockfile without running package scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Upload generated lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: temporary-package-lock
+          path: package-lock.json
+          retention-days: 1
