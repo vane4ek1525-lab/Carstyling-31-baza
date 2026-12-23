@@ -116,8 +116,7 @@ export async function unlockGithub() {
     emit({ cfg, data, isSuccess: data !== null || remote.notModified || remote.data === null, isLoading: false, error: null });
     startSync();
   } catch (error) {
-    if (!cached) throw error;
-    emit({ cfg, data: cached, isSuccess: true, isLoading: false, error: error instanceof Error ? error.message : "Работаем с локальной копией без связи с GitHub" });
+    emit({ cfg, data: cached, isSuccess: true, isLoading: false, error: error instanceof Error ? error.message : "Нет связи с GitHub. Открыта локальная копия." });
     startSync();
   }
 }
