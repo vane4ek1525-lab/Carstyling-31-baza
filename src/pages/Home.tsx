@@ -574,7 +574,7 @@ function DamageMap({ marks, setMarks, activeType, setActiveType }: { marks: Dama
     <div className="damage-map-types">{damageTypes.map(item => <button key={item.id} type="button" className={activeType === item.id ? "active" : ""} onClick={() => setActiveType(item.id)}><i style={{ background: item.color }} />{item.label}</button>)}</div>
     <div className="damage-map-views">{views.map(item => <button key={item.id} type="button" className={view === item.id ? "active" : ""} onClick={() => setView(item.id)}>{item.label}</button>)}</div>
     <div className="damage-map-canvas">
-      <svg viewBox={viewBox} role="img" aria-label={\`Mitsubishi Lancer IX, вид \${views.find(item => item.id === view)?.label}. Нажмите на место повреждения\`} onPointerDown={addMark}>
+      <svg viewBox={viewBox} role="img" aria-label={`Mitsubishi Lancer IX, вид ${views.find(item => item.id === view)?.label}. Нажмите на место повреждения`} onPointerDown={addMark}>
         {top ? <g stroke={line} strokeWidth="1.25" strokeLinejoin="round">
           <path d="M60 5 C48 5 39 9 34 19 L25 43 L19 62 Q14 70 14 84 L14 151 Q14 166 20 178 L29 202 Q34 214 47 216 L73 216 Q86 214 91 202 L100 178 Q106 166 106 151 L106 84 Q106 70 101 62 L95 43 L86 19 Q81 9 72 5Z" fill={body}/>
           <path d="M35 21 Q60 15 85 21 L93 43 Q60 49 27 43Z" fill="#314e61"/>
