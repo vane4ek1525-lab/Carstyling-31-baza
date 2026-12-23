@@ -208,9 +208,22 @@ def main() -> None:
         raise RuntimeError("Set the TELEGRAM_BOT_TOKEN secret before enabling scheduled reminders.")
     if not DATA_REPOSITORY or not DATA_TOKEN:
         raise RuntimeError("Set CARSTYLING_DATA_REPOSITORY and CARSTYLING_DATA_TOKEN secrets.")
+    # Confirm the token can see the private repository before checking its data file.
+    repository = github_api("GET", f"{API}/repos/{DATA_REPOSITORY}")
+    if not repository:
+        raise RuntimeError(
+            "The configured private data repository is not accessible to this token. "
+            "Check CARSTYLING_DATA_REPOSITORY and ensure the fine-grained token includes "
+            "this exact repository with Contents: Read and write."
+        )
+
     data, _ = read_private_json("data.json")
     if not data:
-        raise FileNotFoundError("data.json was not found in the configured private data repository.")
+        raise RuntimeError(
+            "GitHub can see the private repository, but its root data.json is not readable. "
+            "Confirm that data.json exists in the repository root and that the fine-grained "
+            "token has Contents: Read and write for this exact repository."
+        )
     state, state_sha = read_private_json("telegram-state.json")
     state.setdefault("offset", 0)
     state.setdefault("connections", {})
