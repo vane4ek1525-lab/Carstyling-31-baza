@@ -2,7 +2,7 @@ name: Telegram appointment reminders
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
   pull_request:
     branches: [main]
