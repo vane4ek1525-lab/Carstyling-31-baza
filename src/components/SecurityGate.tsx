@@ -123,7 +123,7 @@ export default function SecurityGate({ children }: { children: ReactNode }) {
           <>
             <p>Создайте код доступа для этого устройства. Он шифрует GitHub-токен, клиентскую базу, записи и офлайн-копию.</p>
             <label>Новый код доступа (не менее 8 символов)
-              <input type="password" autoComplete="new-password" value={pin} onChange={e => setPin(e.target.value)} minLength={8} required autoFocus />
+              <input type="password" autoComplete="new-password" value={pin} onChange={e => setPin(e.target.value)} minLength={8} required />
             </label>
             <label>Повторите код доступа
               <input type="password" autoComplete="new-password" value={confirmPin} onChange={e => setConfirmPin(e.target.value)} minLength={8} required />
@@ -136,7 +136,7 @@ export default function SecurityGate({ children }: { children: ReactNode }) {
           <>
             <p>Введите код доступа, чтобы расшифровать локальную базу и GitHub-токен.</p>
             <label>Код доступа
-              <input type="password" autoComplete="current-password" value={pin} onChange={e => setPin(e.target.value)} minLength={8} required autoFocus />
+              <input type="password" autoComplete="current-password" value={pin} onChange={e => setPin(e.target.value)} minLength={8} required />
             </label>
             {error && <div className="access-error">{error}</div>}
             <button className="primary-btn" type="submit" disabled={pending}>{pending ? "Проверяем…" : "Разблокировать"}</button>
