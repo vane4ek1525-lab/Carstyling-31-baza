@@ -128,10 +128,12 @@ export async function connectGithub(repoInput: string, tokenInput: string) {
   const cfg: gh.GhConfig = { repo, token, path: "data.json" };
   gh.resetMeta();
   await gh.checkRepo(cfg);
+  const cached = await gh.cacheGet();
   const r = await gh.fetchRemote(cfg, false);
-  const data = r.notModified ? null : r.data;
+  const data = r.notModified ? cached : r.data ?? cached;
   gh.storeConfig(cfg);
-  await gh.cacheSet(data);
+  if (data) await gh.cacheSet(data);
+  else await gh.cacheSet(null);
   emit({ cfg, data, isSuccess: true, isLoading: false, error: null });
   startSync();
 }
