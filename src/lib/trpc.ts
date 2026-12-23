@@ -1,3 +1,4 @@
+import { lockVault } from "./secure-storage";
 // Замена серверного API: тот же интерфейс (auth.me / crm.getData / crm.saveData),
 // но данные лежат в приватном репозитории GitHub, а на устройстве есть офлайн-копия.
 import { useSyncExternalStore } from "react";
@@ -104,6 +105,23 @@ async function save(payload: Payload) {
   return { updatedAt: saved.updatedAt };
 }
 
+export async function unlockGithub() {
+  const cfg = gh.loadConfig();
+  if (!cfg) throw new Error("На этом устройстве нет сохранённого токена GitHub. Сбросьте локальную защиту и подключите репозиторий заново.");
+  const cached = await gh.cacheGet();
+  try {
+    await gh.checkRepo(cfg);
+    const remote = await gh.fetchRemote(cfg, false);
+    const data = remote.notModified ? cached : remote.data ?? cached;
+    if (data) await gh.cacheSet(data);
+    emit({ cfg, data, isSuccess: data !== null || remote.notModified || remote.data === null, isLoading: false, error: null });
+    startSync();
+  } catch (error) {
+    emit({ cfg, data: cached, isSuccess: true, isLoading: false, error: error instanceof Error ? error.message : "Нет связи с GitHub. Открыта локальная копия." });
+    window.setTimeout(startSync, 300);
+  }
+}
+
 export async function connectGithub(repoInput: string, tokenInput: string) {
   const repo = repoInput.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/$/, "");
   const token = tokenInput.trim();
@@ -111,15 +129,18 @@ export async function connectGithub(repoInput: string, tokenInput: string) {
   const cfg: gh.GhConfig = { repo, token, path: "data.json" };
   gh.resetMeta();
   await gh.checkRepo(cfg);
+  const cached = await gh.cacheGet();
   const r = await gh.fetchRemote(cfg, false);
-  const data = r.notModified ? null : r.data;
+  const data = r.notModified ? cached : r.data ?? cached;
   gh.storeConfig(cfg);
-  await gh.cacheSet(data);
+  if (data) await gh.cacheSet(data);
+  else await gh.cacheSet(null);
   emit({ cfg, data, isSuccess: true, isLoading: false, error: null });
   startSync();
 }
 
 export function disconnectGithub() {
+  lockVault();
   gh.storeConfig(null);
   void gh.cacheSet(null);
   gh.resetMeta();
