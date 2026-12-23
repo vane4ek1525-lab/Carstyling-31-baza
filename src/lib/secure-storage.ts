@@ -200,6 +200,21 @@ export async function lockSecureVault() {
   currentSalt = "";
 }
 
+export async function resetSecureVault() {
+  const db = await openVaultDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("kv", "readwrite");
+    tx.objectStore("kv").delete(VAULT_IDB_KEY);
+    tx.objectStore("kv").delete("remote");
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("Не удалось сбросить локальное хранилище."));
+    tx.onabort = () => reject(tx.error || new Error("Сброс локального хранилища был прерван."));
+  });
+  activeKey = null;
+  values = {};
+  currentSalt = "";
+}
+
 export async function encryptLocalValue(value: unknown): Promise<EncryptedValue> {
   if (!activeKey) throw new Error("Хранилище заблокировано.");
   const encrypted = await encryptText(JSON.stringify(value), activeKey);
