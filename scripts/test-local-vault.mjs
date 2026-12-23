@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile, unlink } from "node:fs/promises";
-import { pathToFileURL } from "node:url";
 import { transform } from "esbuild";
 
 class MemoryStorage {
@@ -20,7 +19,7 @@ const compiled = await transform(source, { loader: "ts", format: "esm", target: 
 
 try {
   await writeFile(testModuleUrl, compiled.code, "utf8");
-  const first = await import(pathToFileURL(testModuleUrl.pathname).href + "?first");
+  const first = await import(testModuleUrl.href + "?first");
   localStorage.setItem("carstyling31-gh-config", JSON.stringify({ repo: "owner/private-data", token: "test-secret-token" }));
   localStorage.setItem("carstyling31-clients", JSON.stringify([{ id: 501, name: "Test client" }]));
   await first.setupVault("123456");
@@ -32,12 +31,12 @@ try {
   assert.deepEqual(JSON.parse(first.secureStorage.getItem("carstyling31-clients")), [{ id: 501, name: "Test client" }]);
 
   first.secureStorage.setItem("carstyling31-pending-sync", JSON.stringify({ marker: "offline-change" }));
-  const second = await import(pathToFileURL(testModuleUrl.pathname).href + "?second");
+  const second = await import(testModuleUrl.href + "?second");
   await second.unlockVault("123456");
   assert.deepEqual(JSON.parse(second.secureStorage.getItem("carstyling31-gh-config")), { repo: "owner/private-data", token: "test-secret-token" });
   assert.deepEqual(JSON.parse(second.secureStorage.getItem("carstyling31-pending-sync")), { marker: "offline-change" });
 
-  const third = await import(pathToFileURL(testModuleUrl.pathname).href + "?wrong-pin");
+  const third = await import(testModuleUrl.href + "?wrong-pin");
   await assert.rejects(() => third.unlockVault("000000"), /Неверный PIN/);
 
   const idbValue = second.encryptLocalValue(JSON.stringify({ cached: true }), "indexeddb:remote");
