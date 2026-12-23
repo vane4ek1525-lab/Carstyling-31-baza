@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import * as gh from "./github";
 import type { Payload, RemoteData } from "./github";
+import { secureRemoveItem } from "./secure-storage";
 
 type Snap = {
   cfg: gh.GhConfig | null;
@@ -38,13 +39,16 @@ function subscribe(l: () => void) {
 const getSnap = () => snap;
 
 let inflight: Promise<Snap> | null = null;
+let sessionEpoch = 0;
 export function refetch(): Promise<Snap> {
   const cfg = snap.cfg;
   if (!cfg) return Promise.resolve(snap);
   if (inflight) return inflight;
+  const epoch = sessionEpoch;
   inflight = (async () => {
     try {
       const r = await gh.fetchRemote(cfg, snap.data !== null);
+      if (epoch !== sessionEpoch || snap.cfg !== cfg) return snap;
       if (r.notModified) {
         emit({ isLoading: false, isSuccess: true, error: null });
       } else {
@@ -53,9 +57,9 @@ export function refetch(): Promise<Snap> {
       }
     } catch (e) {
       // нет сети или ошибка GitHub: работаем с копией на устройстве
-      emit({ isLoading: false, error: e instanceof Error ? e.message : "Ошибка синхронизации" });
+      if (epoch === sessionEpoch && snap.cfg === cfg) emit({ isLoading: false, error: e instanceof Error ? e.message : "Ошибка синхронизации" });
     } finally {
-      inflight = null;
+      if (epoch === sessionEpoch) inflight = null;
     }
     return snap;
   })();
@@ -115,11 +119,15 @@ export async function connectGithub(repoInput: string, tokenInput: string) {
   const data = r.notModified ? null : r.data;
   gh.storeConfig(cfg);
   await gh.cacheSet(data);
+  sessionEpoch += 1;
+  inflight = null;
   emit({ cfg, data, isSuccess: true, isLoading: false, error: null });
   startSync();
 }
 
 export function restoreSession() {
+  sessionEpoch += 1;
+  inflight = null;
   const cfg = gh.loadConfig();
   gh.resetMeta();
   emit({ cfg, data: null, isSuccess: false, isLoading: Boolean(cfg), error: null });
@@ -132,11 +140,15 @@ export function restoreSession() {
 }
 
 export function lockSession() {
+  sessionEpoch += 1;
+  inflight = null;
   gh.resetMeta();
   emit({ cfg: null, data: null, isSuccess: false, isLoading: false, error: null });
 }
 
 export function disconnectGithub() {
+  sessionEpoch += 1;
+  inflight = null;
   gh.storeConfig(null);
   void gh.cacheSet(null);
   gh.resetMeta();
@@ -148,10 +160,7 @@ export function disconnectGithub() {
     "carstyling31-neon-color",
     "carstyling31-ui-settings",
     "carstyling31-ui-settings-updated-at",
-  ].forEach(key => {
-    // Sensitive values live inside the encrypted vault, not in browser localStorage.
-    import("./secure-storage").then(storage => storage.secureRemoveItem(key));
-  });
+  ].forEach(key => secureRemoveItem(key));
   emit({ cfg: null, data: null, isSuccess: false, isLoading: false, error: null });
 }
 
