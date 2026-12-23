@@ -104,6 +104,24 @@ async function save(payload: Payload) {
   return { updatedAt: saved.updatedAt };
 }
 
+export async function unlockGithub() {
+  const cfg = gh.loadConfig();
+  if (!cfg) throw new Error("На этом устройстве нет сохранённого токена GitHub. Сбросьте локальную защиту и подключите репозиторий заново.");
+  const cached = await gh.cacheGet();
+  try {
+    await gh.checkRepo(cfg);
+    const remote = await gh.fetchRemote(cfg, false);
+    const data = remote.notModified ? cached : remote.data ?? cached;
+    if (data) await gh.cacheSet(data);
+    emit({ cfg, data, isSuccess: data !== null || remote.notModified || remote.data === null, isLoading: false, error: null });
+    startSync();
+  } catch (error) {
+    if (!cached) throw error;
+    emit({ cfg, data: cached, isSuccess: true, isLoading: false, error: error instanceof Error ? error.message : "Работаем с локальной копией без связи с GitHub" });
+    startSync();
+  }
+}
+
 export async function connectGithub(repoInput: string, tokenInput: string) {
   const repo = repoInput.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/$/, "");
   const token = tokenInput.trim();
