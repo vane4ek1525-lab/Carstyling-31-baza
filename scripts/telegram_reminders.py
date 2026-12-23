@@ -22,7 +22,7 @@ API = "https://api.github.com"
 
 
 def github_api(method: str, path: str, payload: dict | None = None) -> dict:
-    url = f"{API}/repos/{DATA_REPOSITORY}/contents/{urllib.parse.quote(path)}"
+    url = path if path.startswith("https://") else f"{API}/repos/{DATA_REPOSITORY}/contents/{urllib.parse.quote(path)}"
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
     request = urllib.request.Request(url, data=body, method=method, headers={
         "Authorization": f"Bearer {DATA_TOKEN}",
@@ -56,7 +56,12 @@ def read_private_json(path: str) -> tuple[dict, str | None]:
     result = github_api("GET", path)
     if not result:
         return {}, None
-    content = base64.b64decode(result.get("content", "")).decode("utf-8")
+    encoded = result.get("content", "")
+    if result.get("encoding") == "base64" and encoded:
+        content = base64.b64decode(encoded).decode("utf-8")
+    else:
+        blob = github_api("GET", f"{API}/repos/{DATA_REPOSITORY}/git/blobs/{result['sha']}")
+        content = base64.b64decode(blob.get("content", "")).decode("utf-8")
     value = json.loads(content)
     return value if isinstance(value, dict) else {}, result.get("sha")
 
