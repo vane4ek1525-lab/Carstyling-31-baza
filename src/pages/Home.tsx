@@ -581,12 +581,7 @@ function AccessScreen() {
   const resetLocalVault = () => {
     if (!window.confirm("Будет удалена только зашифрованная локальная копия и сохранённый токен. Облачная база в приватном GitHub-репозитории не удаляется. После сброса потребуется снова указать репозиторий и токен. Продолжить?")) return;
     disconnectGithub();
-    setMode("connect");
-    setPin("");
-    setConfirmPin("");
-    setRepo("");
-    setToken("");
-    setError("");
+    window.location.reload();
   };
 
   return <div className="access-screen"><form className="access-card access-form" onSubmit={submit}>
