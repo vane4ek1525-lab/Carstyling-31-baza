@@ -329,7 +329,29 @@ export default function Home() {
     } else {
       appliedCloudVersion.current = "migration-pending";
       const pending = pendingSyncRef.current || readPendingSync();
-      enqueueCloudSave({ clients: pending?.clients || clients, appointments: pending?.appointments || appointments, studioSettings: pending?.studioSettings || studioSettings, neonColor: pending?.neonColor || neonColor, uiSettings: normalizeUiSettings(pending?.uiSettings || uiSettings), uiSettingsUpdatedAt: pending?.uiSettingsUpdatedAt || uiSettingsUpdatedAt });
+      let cachedClients: unknown = null;
+      let cachedAppointments: unknown = null;
+      let cachedStudio: unknown = null;
+      let cachedUiSettings: unknown = null;
+      try { cachedClients = JSON.parse(secureStorage.getItem("carstyling31-clients") || "null"); } catch { /* use current state */ }
+      try { cachedAppointments = JSON.parse(secureStorage.getItem("carstyling31-appointments") || "null"); } catch { /* use current state */ }
+      try { cachedStudio = JSON.parse(secureStorage.getItem("carstyling31-studio") || "null"); } catch { /* use current state */ }
+      try { cachedUiSettings = JSON.parse(secureStorage.getItem("carstyling31-ui-settings") || "null"); } catch { /* use current state */ }
+      const restoredClients = withoutDemoClients(pending?.clients || (Array.isArray(cachedClients) ? cachedClients as Client[] : clients));
+      const restoredAppointments = pending?.appointments || (Array.isArray(cachedAppointments) ? cachedAppointments as Appointment[] : appointments);
+      const restoredStudio = normalizeStudioSettings(pending?.studioSettings || cachedStudio || studioSettings);
+      const restoredNeon = pending?.neonColor || secureStorage.getItem("carstyling31-neon-color") || neonColor;
+      const restoredUi = normalizeUiSettings(pending?.uiSettings || cachedUiSettings || uiSettings);
+      const restoredUiUpdatedAt = pending?.uiSettingsUpdatedAt || secureStorage.getItem("carstyling31-ui-settings-updated-at") || uiSettingsUpdatedAt;
+      clientsRef.current = restoredClients;
+      appointmentsRef.current = restoredAppointments;
+      setClients(restoredClients);
+      setAppointments(restoredAppointments);
+      setStudioSettings(restoredStudio);
+      setNeonColor(restoredNeon);
+      setUiSettings(restoredUi);
+      setUiSettingsUpdatedAt(restoredUiUpdatedAt);
+      enqueueCloudSave({ clients: restoredClients, appointments: restoredAppointments, studioSettings: restoredStudio, neonColor: restoredNeon, uiSettings: restoredUi, uiSettingsUpdatedAt: restoredUiUpdatedAt });
     }
   }, [authQuery.data, cloudData.data, cloudData.isSuccess]);
   useEffect(() => {
