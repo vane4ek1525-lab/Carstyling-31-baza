@@ -92,6 +92,10 @@ export function isVaultUnlocked() {
   return activeKey !== null;
 }
 
+export function lockVault() {
+  activeKey = null;
+}
+
 export async function setupVault(pin: string) {
   if (!/^\d{6}$/.test(pin)) throw new Error("PIN должен состоять ровно из 6 цифр");
   if (localStorage.getItem(META_KEY)) throw new Error("Локальный PIN уже настроен");
