@@ -378,3 +378,14 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
   .modal{position:relative!important;left:auto!important;top:auto!important;margin:0!important;transform:none!important;width:min(620px,calc(100vw - 24px))!important;min-width:0!important;max-width:calc(100vw - 24px)!important;height:auto!important;max-height:calc(100vh - 24px)!important;max-height:calc(100dvh - 24px)!important;resize:none!important;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;}
   .modal-head{cursor:default;touch-action:pan-y;user-select:none;-webkit-user-select:none;}
 }
+
+
+/* iOS Safari: prevent automatic page zoom when focusing small form controls in mobile dialogs. */
+@media (max-width: 760px) {
+  .modal input:not([type="checkbox"]):not([type="radio"]),
+  .modal textarea,
+  .modal select {
+    font-size: 16px !important;
+    -webkit-text-size-adjust: 100%;
+  }
+}
