@@ -462,7 +462,7 @@ function DamageHistory({ marks }: { marks: DamageMark[] }) {
   const colors: Record<DamageType, string> = { dent: "#ef4444", chip: "#facc15", deepScratch: "#a855f7", lightScratch: "#22c55e" };
   const views: { id: DamageView; label: string }[] = [{ id: "top", label: "Сверху" }, { id: "left", label: "Левый бок" }, { id: "right", label: "Правый бок" }, { id: "front", label: "Спереди" }, { id: "rear", label: "Сзади" }];
   const crops: Record<DamageView, { x: number; y: number; width: number; height: number; legacyWidth: number; legacyHeight: number }> = {
-    top: { x: 0, y: 82, width: 305, height: 855, legacyWidth: 100, legacyHeight: 180 },
+    top: { x: 0, y: 82, width: 300, height: 855, legacyWidth: 100, legacyHeight: 180 },
     rear: { x: 390, y: 180, width: 370, height: 320, legacyWidth: 180, legacyHeight: 100 },
     left: { x: 765, y: 175, width: 770, height: 320, legacyWidth: 180, legacyHeight: 100 },
     front: { x: 390, y: 555, width: 370, height: 325, legacyWidth: 180, legacyHeight: 100 },
