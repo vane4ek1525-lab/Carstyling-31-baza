@@ -10,7 +10,8 @@
     "check": "tsc --noEmit",
     "make:icon": "node scripts/make-icon.mjs",
     "build:win": "npm run build && npm run make:icon && electron-builder --win nsis --publish never",
-    "desktop": "electron ."
+    "desktop": "electron .",
+    "test:local-vault": "node scripts/test-local-vault.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.453.0",
