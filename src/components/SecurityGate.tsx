@@ -15,7 +15,16 @@ export default function SecurityGate({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    setMode(hasSecureVault() ? "locked" : "setup");
+    let active = true;
+    void hasSecureVault().then(exists => {
+      if (active) setMode(exists ? "locked" : "setup");
+    }).catch(() => {
+      if (active) {
+        setMode("setup");
+        setError("Не удалось проверить локальное хранилище. Проверьте, что браузеру разрешено использовать IndexedDB.");
+      }
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -73,7 +82,7 @@ export default function SecurityGate({ children }: { children: ReactNode }) {
       setConfirmPin("");
       setMode("unlocked");
     } catch (e) {
-      if (mode === "setup" && hasSecureVault()) setMode("locked");
+      if (mode === "setup" && await hasSecureVault().catch(() => false)) setMode("locked");
       setError(e instanceof Error ? e.message : "Не удалось открыть защищённое хранилище.");
     } finally {
       setPending(false);
