@@ -541,7 +541,7 @@ function DamageMap({ marks, setMarks, activeType, setActiveType }: { marks: Dama
   ];
   const views: { id: DamageView; label: string }[] = [{ id: "top", label: "Сверху" }, { id: "left", label: "Левый бок" }, { id: "right", label: "Правый бок" }, { id: "front", label: "Спереди" }, { id: "rear", label: "Сзади" }];
   const crops: Record<DamageView, { x: number; y: number; width: number; height: number; legacyWidth: number; legacyHeight: number }> = {
-    top: { x: 0, y: 82, width: 280, height: 855, legacyWidth: 120, legacyHeight: 220 },
+    top: { x: 0, y: 82, width: 250, height: 855, legacyWidth: 120, legacyHeight: 220 },
     rear: { x: 390, y: 180, width: 370, height: 320, legacyWidth: 200, legacyHeight: 130 },
     left: { x: 765, y: 175, width: 770, height: 320, legacyWidth: 240, legacyHeight: 130 },
     front: { x: 390, y: 555, width: 370, height: 325, legacyWidth: 200, legacyHeight: 130 },
