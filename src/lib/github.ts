@@ -224,3 +224,73 @@ export async function checkRepo(cfg: GhConfig) {
   if (!j.private) throw new GhError("Репозиторий с данными должен быть приватным, в нём хранятся данные клиентов", 0);
   if (j.permissions && !j.permissions.push) throw new GhError("У токена нет права записи в этот репозиторий (нужно Contents: Read and write)", 403);
 }
+
+
+export type TelegramDeliveryRecord = {
+  status: "sent" | "failed" | "pending";
+  sent_at?: string;
+  attempted_at?: string;
+  error?: string;
+};
+export type TelegramState = {
+  connections?: Record<string, { chat_id: number | string; code?: string }>;
+  sent?: string[];
+  deliveries?: Record<string, TelegramDeliveryRecord>;
+  manualQueue?: Array<{ request_id: string; appointment_id: number; requested_at: string }>;
+};
+
+async function readTelegramState(cfg: GhConfig): Promise<{ state: TelegramState; sha: string | null }> {
+  const path = `/repos/${cfg.repo}/contents/telegram-state.json`;
+  const res = await call(cfg, path);
+  if (res.status === 404) return { state: {}, sha: null };
+  if (!res.ok) return fail(res);
+  const j = await res.json();
+  let text: string;
+  if (typeof j.content === "string" && j.content.length > 0 && j.encoding === "base64") {
+    text = b64decode(j.content);
+  } else {
+    const blob = await call(cfg, `/repos/${cfg.repo}/git/blobs/${j.sha}`);
+    if (!blob.ok) return fail(blob);
+    text = b64decode((await blob.json()).content);
+  }
+  const parsed = JSON.parse(text);
+  return { state: parsed && typeof parsed === "object" ? parsed as TelegramState : {}, sha: j.sha };
+}
+
+async function updateTelegramState(cfg: GhConfig, update: (state: TelegramState) => TelegramState): Promise<TelegramState> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const current = await readTelegramState(cfg);
+    const next = update(current.state);
+    const res = await call(cfg, `/repos/${cfg.repo}/contents/telegram-state.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: "Обновить состояние Telegram-напоминаний",
+        content: b64encode(JSON.stringify(next)),
+        ...(current.sha ? { sha: current.sha } : {}),
+      }),
+    });
+    if (res.ok) return next;
+    if (res.status === 409 || res.status === 422) continue;
+    await fail(res);
+  }
+  throw new GhError("Не удалось обновить состояние Telegram. Повторите попытку.", 409);
+}
+
+export async function fetchTelegramState(cfg: GhConfig): Promise<TelegramState> {
+  return (await readTelegramState(cfg)).state;
+}
+
+export async function queueTelegramReminder(cfg: GhConfig, appointmentId: number): Promise<TelegramState> {
+  return updateTelegramState(cfg, state => {
+    const queue = Array.isArray(state.manualQueue) ? [...state.manualQueue] : [];
+    const alreadyQueued = queue.some(item => Number(item.appointment_id) === appointmentId);
+    if (!alreadyQueued) {
+      const requestId = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      queue.push({ request_id: requestId, appointment_id: appointmentId, requested_at: new Date().toISOString() });
+    }
+    return { ...state, manualQueue: queue };
+  });
+}
