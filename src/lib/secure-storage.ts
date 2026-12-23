@@ -6,7 +6,7 @@ const PREFIX = "carstyling31-";
 const META_KEY = "carstyling31-vault-meta";
 const CONFIG_KEY = "carstyling31-gh-config";
 const CHECK_TEXT = "CARSTYLING31_LOCAL_VAULT_V1";
-const SCRYPT_OPTIONS = { N: 2 ** 16, r: 8, p: 1, dkLen: 32, maxmem: 128 * 8 * (2 ** 16 + 1) };
+const SCRYPT_OPTIONS = { N: 2 ** 16, r: 8, p: 1, dkLen: 32, maxmem: 128 * 8 * (2 ** 16 + 2) };
 
 type VaultMetadata = {
   version: 1;
