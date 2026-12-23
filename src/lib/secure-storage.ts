@@ -200,6 +200,12 @@ export async function lockSecureVault() {
   currentSalt = "";
 }
 
+export function discardSecureVaultUnlock() {
+  activeKey = null;
+  values = {};
+  currentSalt = "";
+}
+
 export async function resetSecureVault() {
   const db = await openVaultDb();
   await new Promise<void>((resolve, reject) => {
