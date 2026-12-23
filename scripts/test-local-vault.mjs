@@ -35,6 +35,11 @@ try {
   await second.unlockVault("123456");
   assert.deepEqual(JSON.parse(second.secureStorage.getItem("carstyling31-gh-config")), { repo: "owner/private-data", token: "test-secret-token" });
   assert.deepEqual(JSON.parse(second.secureStorage.getItem("carstyling31-pending-sync")), { marker: "offline-change" });
+  second.lockVault();
+  assert.equal(second.isVaultUnlocked(), false);
+  assert.equal(second.secureStorage.getItem("carstyling31-gh-config"), null);
+  await second.unlockVault("123456");
+  assert.equal(second.isVaultUnlocked(), true);
 
   const third = await import(testModuleUrl.href + "?wrong-pin");
   await assert.rejects(() => third.unlockVault("000000"), /Неверный PIN/);
