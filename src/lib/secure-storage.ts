@@ -34,11 +34,26 @@ async function deriveKey(pin: string, salt: Uint8Array) {
   return scryptAsync(pin, salt, SCRYPT_OPTIONS);
 }
 
+function toBase64(bytes: Uint8Array) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function fromBase64(value: string) {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
 function encryptWithKey(value: string, key: Uint8Array, context: string) {
   const nonce = randomBytes(12);
   const cipher = gcm(key, nonce, encoder.encode(context));
   const encrypted = cipher.encrypt(encoder.encode(value));
-  return `enc:v1:${bytesToHex(nonce)}:${bytesToHex(encrypted)}`;
+  return `enc:v1:${bytesToHex(nonce)}:${toBase64(encrypted)}`;
 }
 
 function decryptWithKey(value: string, key: Uint8Array, context: string) {
@@ -47,7 +62,7 @@ function decryptWithKey(value: string, key: Uint8Array, context: string) {
     throw new Error("Неверный формат зашифрованных локальных данных");
   }
   const nonce = hexToBytes(parts[2]);
-  const encrypted = hexToBytes(parts[3]);
+  const encrypted = fromBase64(parts[3]);
   return decoder.decode(gcm(key, nonce, encoder.encode(context)).decrypt(encrypted));
 }
 
