@@ -175,8 +175,10 @@ def process_manual_requests(data: dict, state: dict) -> int:
     settings = data.get("studioSettings") or {}
     template = str(settings.get("telegramMessageTemplate") or "Здравствуйте, {name}! Напоминаем о записи {date} в {time}.\\nУслуги:\\n{services}\\nИтого: {total}")
     for request in queue:
+        if not isinstance(request, dict):
+            continue
         appointment = next((item for item in appointments if str(item.get("id")) == str(request.get("appointment_id"))), None)
-        if not appointment or appointment.get("status") not in ("Запланирована", "Подтверждена") or not settings.get("telegramEnabled"):
+        if not appointment or appointment.get("status") not in ("Запланирована", "Подтверждена"):
             if appointment:
                 key = appointment_key(appointment)
                 deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": "Запись отменена или Telegram-напоминания выключены."}
