@@ -1,3 +1,4 @@
+import { lockVault } from "./secure-storage";
 // Замена серверного API: тот же интерфейс (auth.me / crm.getData / crm.saveData),
 // но данные лежат в приватном репозитории GitHub, а на устройстве есть офлайн-копия.
 import { useSyncExternalStore } from "react";
@@ -139,6 +140,7 @@ export async function connectGithub(repoInput: string, tokenInput: string) {
 }
 
 export function disconnectGithub() {
+  lockVault();
   gh.storeConfig(null);
   void gh.cacheSet(null);
   gh.resetMeta();
