@@ -119,17 +119,39 @@ export async function connectGithub(repoInput: string, tokenInput: string) {
   startSync();
 }
 
+export function restoreSession() {
+  const cfg = gh.loadConfig();
+  gh.resetMeta();
+  emit({ cfg, data: null, isSuccess: false, isLoading: Boolean(cfg), error: null });
+  if (!cfg) return;
+  startSync();
+  void gh.cacheGet().then(cached => {
+    if (cached && snap.data === null && !snap.isSuccess) emit({ data: cached, isSuccess: true, isLoading: false });
+  });
+  void refetch();
+}
+
+export function lockSession() {
+  gh.resetMeta();
+  emit({ cfg: null, data: null, isSuccess: false, isLoading: false, error: null });
+}
+
 export function disconnectGithub() {
   gh.storeConfig(null);
   void gh.cacheSet(null);
   gh.resetMeta();
-  try {
-    Object.keys(localStorage)
-      .filter(k => k.startsWith("carstyling31"))
-      .forEach(k => localStorage.removeItem(k));
-  } catch {
-    /* ignore */
-  }
+  [
+    "carstyling31-pending-sync",
+    "carstyling31-clients",
+    "carstyling31-appointments",
+    "carstyling31-studio",
+    "carstyling31-neon-color",
+    "carstyling31-ui-settings",
+    "carstyling31-ui-settings-updated-at",
+  ].forEach(key => {
+    // Sensitive values live inside the encrypted vault, not in browser localStorage.
+    import("./secure-storage").then(storage => storage.secureRemoveItem(key));
+  });
   emit({ cfg: null, data: null, isSuccess: false, isLoading: false, error: null });
 }
 
