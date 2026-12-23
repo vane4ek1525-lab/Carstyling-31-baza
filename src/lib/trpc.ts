@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import * as gh from "./github";
 import type { Payload, RemoteData } from "./github";
-import { secureRemoveItem } from "./secure-storage";
+import { secureRemoveItem, flushSecureVault } from "./secure-storage";
 
 type Snap = {
   cfg: gh.GhConfig | null;
@@ -146,11 +146,11 @@ export function lockSession() {
   emit({ cfg: null, data: null, isSuccess: false, isLoading: false, error: null });
 }
 
-export function disconnectGithub() {
+export async function disconnectGithub() {
   sessionEpoch += 1;
   inflight = null;
   gh.storeConfig(null);
-  void gh.cacheSet(null);
+  await gh.cacheSet(null);
   gh.resetMeta();
   [
     "carstyling31-pending-sync",
@@ -161,6 +161,7 @@ export function disconnectGithub() {
     "carstyling31-ui-settings",
     "carstyling31-ui-settings-updated-at",
   ].forEach(key => secureRemoveItem(key));
+  await flushSecureVault();
   emit({ cfg: null, data: null, isSuccess: false, isLoading: false, error: null });
 }
 
