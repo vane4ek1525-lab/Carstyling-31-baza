@@ -73,7 +73,21 @@ export async function cacheSet(data: RemoteData | null) {
   }
 }
 export async function migrateLegacyCache() {
-  await cacheGet();
+  const db = await openDb();
+  const stored = await new Promise<unknown>(resolve => {
+    const request = db.transaction("kv").objectStore("kv").get("remote");
+    request.onsuccess = () => resolve(request.result ?? null);
+    request.onerror = () => resolve(null);
+  });
+  if (!stored || isEncryptedLocalValue(stored)) return;
+  const encrypted = await encryptLocalValue(stored);
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("kv", "readwrite");
+    tx.objectStore("kv").put(encrypted, "remote");
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("Не удалось зашифровать офлайн-копию."));
+    tx.onabort = () => reject(tx.error || new Error("Не удалось завершить миграцию офлайн-копии."));
+  });
 }
 
 // ---- утилиты ----
