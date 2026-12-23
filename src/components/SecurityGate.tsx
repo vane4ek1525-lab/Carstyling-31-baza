@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { createSecureVault, flushSecureVault, hasSecureVault, lockSecureVault, unlockSecureVault } from "@/lib/secure-storage";
+import { createSecureVault, flushSecureVault, hasSecureVault, lockSecureVault, resetSecureVault, unlockSecureVault } from "@/lib/secure-storage";
 import { migrateLegacyCache } from "@/lib/github";
 import { lockSession, restoreSession } from "@/lib/trpc";
 
@@ -59,6 +59,23 @@ export default function SecurityGate({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", flushWhenHidden);
     };
   }, [mode]);
+
+  async function resetVault() {
+    if (!window.confirm("Сбросить локальную защиту? Зашифрованная копия и несинхронизированные изменения на этом устройстве будут удалены. Данные в приватном GitHub-репозитории останутся. После сброса потребуется создать новый код и заново подключить GitHub с новым токеном.")) return;
+    setPending(true);
+    setError("");
+    try {
+      lockSession();
+      await resetSecureVault();
+      setPin("");
+      setConfirmPin("");
+      setMode("setup");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось сбросить локальную защиту.");
+    } finally {
+      setPending(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -123,6 +140,7 @@ export default function SecurityGate({ children }: { children: ReactNode }) {
             </label>
             {error && <div className="access-error">{error}</div>}
             <button className="primary-btn" type="submit" disabled={pending}>{pending ? "Проверяем…" : "Разблокировать"}</button>
+            <button className="outline-btn" type="button" onClick={resetVault} disabled={pending}>Забыли код? Сбросить локальную защиту</button>
             <small>Код хранится только у вас. Приложение блокируется после закрытия или перезагрузки.</small>
           </>
         )}
