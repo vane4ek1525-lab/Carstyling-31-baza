@@ -200,7 +200,6 @@ export default function Home() {
   const [syncError, setSyncError] = useState("");
   const [telegramState, setTelegramState] = useState<TelegramState>({});
   const [sendingReminderId, setSendingReminderId] = useState<number | null>(null);
-  const [telegramActionMessage, setTelegramActionMessage] = useState("");
   const activeServiceCategories = studioSettings.serviceCategories || serviceCategories;
   const online = useOnline();
   const authQuery = trpc.auth.me.useQuery(undefined);
@@ -521,11 +520,10 @@ export default function Home() {
     const cfg = loadConfig();
     if (!cfg) { window.alert("Сначала подключите приватный GitHub-репозиторий."); return; }
     setSendingReminderId(appointment.id);
-    setTelegramActionMessage("");
     try {
       const nextState = await queueTelegramReminder(cfg, appointment.id);
       setTelegramState(nextState);
-      setTelegramActionMessage("Запрос на отправку добавлен. Бот проверяет очередь примерно каждые 5 минут.");
+      window.alert("Запрос на отправку добавлен. Бот проверяет очередь примерно каждые 5 минут.");
     } catch (error) {
       window.alert(error instanceof Error ? error.message : "Не удалось поставить напоминание в очередь.");
     } finally {
@@ -538,11 +536,11 @@ export default function Home() {
     const due = clientReminderAppointments(client.id);
     const allDelivered = due.length > 0 && due.every(({ appointment }) => telegramState.deliveries?.[reminderKey(appointment)]?.status === "sent" || (telegramState.sent || []).includes(reminderKey(appointment)));
     const nextUnsent = due.find(({ appointment }) => telegramState.deliveries?.[reminderKey(appointment)]?.status !== "sent" && !(telegramState.sent || []).includes(reminderKey(appointment)))?.appointment;
-    return <div key={client.id} className={`client-row ${client.id === selectedClientId ? "selected" : ""}`} role="button" tabIndex={0} onClick={() => openClientDetail(client)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") openClientDetail(client); }}>
+    return <div key={client.id} className={`client-row ${client.id === selectedClientId ? "selected" : ""}`} role="button" tabIndex={0} onClick={() => openClientDetail(client)} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) openClientDetail(client); }}>
       <div className="client-avatar vehicle-brand-avatar" title={primaryCar?.photo ? `Фото автомобиля: ${vehicleName}` : `Автомобиль: ${vehicleName}`}><VehicleBrandLogo brand={primaryCar?.brand} photo={primaryCar?.photo} /></div>
       <div className="client-main"><strong>{client.name}</strong><span>{client.phone || "Телефон не указан"}</span><small className="client-vehicle">Авто: {vehicleName}</small><small>{client.cars.length} {client.cars.length === 1 ? "автомобиль" : "автомобиля"}</small><small className="client-spent">За всё время: {money(clientTotal(client))}</small></div>
       {due.length > 0 && <div className="client-reminder-controls" onClick={event => event.stopPropagation()}>
-        <span className={`telegram-delivery-dot ${allDelivered ? "is-sent" : "is-pending"}`} title={allDelivered ? "Напоминание отправлено" : "Напоминание ещё не отправлено"} aria-label={allDelivered ? "Напоминание отправлено" : "Напоминание не отправлено"} />
+        <span className={`telegram-delivery-dot ${allDelivered ? "is-sent" : "is-pending"}`} title={allDelivered ? "Напоминание отправлено" : (due.map(({ appointment }) => telegramState.deliveries?.[reminderKey(appointment)]?.error).find(Boolean) || "Напоминание ещё не отправлено")} aria-label={allDelivered ? "Напоминание отправлено" : "Напоминание не отправлено"} />
         {nextUnsent && <button type="button" className="telegram-send-btn" title="Отправить напоминание вручную" aria-label="Отправить напоминание вручную" disabled={sendingReminderId !== null} onClick={() => void sendManualReminder(nextUnsent)}><Send size={14} /></button>}
       </div>}
       <ChevronRight size={16} />
