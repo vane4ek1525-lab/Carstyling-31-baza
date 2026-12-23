@@ -691,7 +691,7 @@ function ModalContent({ modal, setModal, selectedClient, selectedCar, editingCli
     try { setModalGeometry(JSON.parse(localStorage.getItem(geometryKey) || "null") || {}); } catch { setModalGeometry({}); }
   }, [geometryKey]);
   useEffect(() => {
-    if (window.matchMedia("(max-width: 760px)").matches && ["client", "clientDetail", "work"].includes(modal)) return;
+    if (window.matchMedia("(max-width: 760px)").matches) return;
     const panel = modalPanelRef.current;
     if (!panel || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
@@ -706,7 +706,7 @@ function ModalContent({ modal, setModal, selectedClient, selectedCar, editingCli
     return () => observer.disconnect();
   }, [geometryKey]);
   const startModalDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (window.matchMedia("(max-width: 760px)").matches && ["client", "clientDetail", "work"].includes(modal)) return;
+    if (window.matchMedia("(max-width: 760px)").matches) return;
     if ((event.target as HTMLElement).closest("button,input,select,textarea")) return;
     const panel = modalPanelRef.current;
     if (!panel) return;
