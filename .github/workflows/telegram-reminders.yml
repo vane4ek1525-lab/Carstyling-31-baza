@@ -1,0 +1,39 @@
+name: Telegram appointment reminders
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-appointment-reminders
+  cancel-in-progress: false
+
+jobs:
+  send-reminders:
+    name: Check appointments and send Telegram reminders
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate Python syntax
+        run: python -m py_compile scripts/telegram_reminders.py
+
+      - name: Send reminders
+        if: github.event_name != 'pull_request'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CARSTYLING_DATA_REPOSITORY: ${{ secrets.CARSTYLING_DATA_REPOSITORY }}
+          CARSTYLING_DATA_TOKEN: ${{ secrets.CARSTYLING_DATA_TOKEN }}
+        run: python scripts/telegram_reminders.py
