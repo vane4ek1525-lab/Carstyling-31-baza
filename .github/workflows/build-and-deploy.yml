@@ -22,7 +22,12 @@ jobs:
         with:
           node-version: 20
       - name: Install dependencies
-        run: npm install
+        run: npm ci
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Report full dependency tree (legacy Electron exception)
+        run: npm audit --audit-level=high
+        continue-on-error: true
       - name: TypeScript check
         run: npm run check
       - name: Build Windows installer
@@ -50,7 +55,12 @@ jobs:
         with:
           node-version: 20
       - name: Install dependencies
-        run: npm install
+        run: npm ci
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Report full dependency tree (legacy Electron exception)
+        run: npm audit --audit-level=high
+        continue-on-error: true
       - name: TypeScript check
         run: npm run check
       - name: Build web app
