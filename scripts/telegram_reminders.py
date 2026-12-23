@@ -196,8 +196,7 @@ def send_due_reminders(data: dict, state: dict) -> int:
 
 def main() -> None:
     if not BOT_TOKEN:
-        print("TELEGRAM_BOT_TOKEN secret is not configured; no messages sent.")
-        return
+        raise RuntimeError("Set the TELEGRAM_BOT_TOKEN secret before enabling scheduled reminders.")
     if not DATA_REPOSITORY or not DATA_TOKEN:
         raise RuntimeError("Set CARSTYLING_DATA_REPOSITORY and CARSTYLING_DATA_TOKEN secrets.")
     data, _ = read_private_json("data.json")
