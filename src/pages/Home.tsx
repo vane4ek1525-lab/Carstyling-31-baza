@@ -5,7 +5,8 @@ import { applyNeon } from "@/lib/color";
 import LANCER_REFERENCE from "../lancer9-reference.jpeg.png";
 
 const LOGO = import.meta.env.BASE_URL + "brand/logo.png";
-import { Search, Plus, CarFront, Users, ClipboardList, Settings, MoreHorizontal, Phone, CalendarDays, ChevronRight, X, Trash2, Sparkles, LayoutDashboard, Pencil, CalendarRange, TrendingUp, BarChart3 } from "lucide-react";
+import { Search, Plus, CarFront, Users, ClipboardList, Settings, MoreHorizontal, Phone, CalendarDays, ChevronRight, X, Trash2, Sparkles, LayoutDashboard, Pencil, CalendarRange, TrendingUp, BarChart3, Send } from "lucide-react";
+import { loadConfig, fetchTelegramState, queueTelegramReminder, type TelegramState } from "@/lib/github";
 
 type WorkStatus = "Запланировано" | "В работе" | "Выполнено" | "Отменено";
 type ServiceCategory = { name: string; items: string[] };
@@ -197,6 +198,9 @@ export default function Home() {
   const [newServiceTargetCategory, setNewServiceTargetCategory] = useState(serviceCategories[0]?.name || "");
   const [syncStatus, setSyncStatus] = useState<"idle" | "saving" | "error">("idle");
   const [syncError, setSyncError] = useState("");
+  const [telegramState, setTelegramState] = useState<TelegramState>({});
+  const [sendingReminderId, setSendingReminderId] = useState<number | null>(null);
+  const [telegramActionMessage, setTelegramActionMessage] = useState("");
   const activeServiceCategories = studioSettings.serviceCategories || serviceCategories;
   const online = useOnline();
   const authQuery = trpc.auth.me.useQuery(undefined);
@@ -247,6 +251,22 @@ export default function Home() {
     else studioSaveTimerRef.current = setTimeout(persistSettings, 650);
   };
   useEffect(() => () => { if (studioSaveTimerRef.current) clearTimeout(studioSaveTimerRef.current); }, []);
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      const cfg = loadConfig();
+      if (!cfg || !navigator.onLine) return;
+      try {
+        const state = await fetchTelegramState(cfg);
+        if (active) setTelegramState(state);
+      } catch {
+        // Keep the last known delivery state if Telegram status is temporarily unavailable.
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
   const uiSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const updateUiSettings = (next: UiSettings) => {
     const changedAt = new Date().toISOString();
@@ -487,7 +507,47 @@ export default function Home() {
   const firstDay = (new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1).getDay() + 6) % 7;
   const navItems = [["overview", "Обзор", LayoutDashboard], ["clients", "Клиенты", Users], ["cars", "Автомобили", CarFront], ["history", "История работ", ClipboardList], ["calendar", "Календарь", CalendarRange]] as const;
   const statusBadge = (status?: WorkStatus) => <span className={`status-badge status-${(status || "Выполнено").replace(/ /g, "-")}`}>{status || "Выполнено"}</span>;
-  const clientRow = (client: Client) => { const primaryCar = client.cars[0]; const vehicleName = primaryCar ? `${primaryCar.brand || "Марка не указана"}${primaryCar.model ? ` ${primaryCar.model}` : ""}` : "Автомобиль не указан"; return <button key={client.id} className={`client-row ${client.id === selectedClientId ? "selected" : ""}`} onClick={() => openClientDetail(client)}><div className="client-avatar vehicle-brand-avatar" title={primaryCar?.photo ? `Фото автомобиля: ${vehicleName}` : `Автомобиль: ${vehicleName}`}><VehicleBrandLogo brand={primaryCar?.brand} photo={primaryCar?.photo} /></div><div className="client-main"><strong>{client.name}</strong><span>{client.phone || "Телефон не указан"}</span><small className="client-vehicle">Авто: {vehicleName}</small><small>{client.cars.length} {client.cars.length === 1 ? "автомобиль" : "автомобиля"}</small><small className="client-spent">За всё время: {money(clientTotal(client))}</small></div><ChevronRight size={16} /></button>; };
+  const clientReminderAppointments = (clientId: number) => {
+    const now = Date.now();
+    return appointments
+      .filter(item => item.clientId === clientId && (item.status === "Запланирована" || item.status === "Подтверждена"))
+      .map(item => ({ appointment: item, startsAt: new Date(`${item.date}T${item.time || "10:00"}:00+03:00`).getTime() }))
+      .filter(item => Number.isFinite(item.startsAt) && item.startsAt >= now && item.startsAt <= now + 24 * 60 * 60 * 1000)
+      .sort((a, b) => a.startsAt - b.startsAt);
+  };
+  const reminderKey = (appointment: Appointment) => `${appointment.id}:${appointment.date}:${appointment.time}`;
+  const sendManualReminder = async (appointment: Appointment) => {
+    if (sendingReminderId !== null) return;
+    const cfg = loadConfig();
+    if (!cfg) { window.alert("Сначала подключите приватный GitHub-репозиторий."); return; }
+    setSendingReminderId(appointment.id);
+    setTelegramActionMessage("");
+    try {
+      const nextState = await queueTelegramReminder(cfg, appointment.id);
+      setTelegramState(nextState);
+      setTelegramActionMessage("Запрос на отправку добавлен. Бот проверяет очередь примерно каждые 5 минут.");
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Не удалось поставить напоминание в очередь.");
+    } finally {
+      setSendingReminderId(null);
+    }
+  };
+  const clientRow = (client: Client) => {
+    const primaryCar = client.cars[0];
+    const vehicleName = primaryCar ? `${primaryCar.brand || "Марка не указана"}${primaryCar.model ? ` ${primaryCar.model}` : ""}` : "Автомобиль не указан";
+    const due = clientReminderAppointments(client.id);
+    const allDelivered = due.length > 0 && due.every(({ appointment }) => telegramState.deliveries?.[reminderKey(appointment)]?.status === "sent" || (telegramState.sent || []).includes(reminderKey(appointment)));
+    const nextUnsent = due.find(({ appointment }) => telegramState.deliveries?.[reminderKey(appointment)]?.status !== "sent" && !(telegramState.sent || []).includes(reminderKey(appointment)))?.appointment;
+    return <div key={client.id} className={`client-row ${client.id === selectedClientId ? "selected" : ""}`} role="button" tabIndex={0} onClick={() => openClientDetail(client)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") openClientDetail(client); }}>
+      <div className="client-avatar vehicle-brand-avatar" title={primaryCar?.photo ? `Фото автомобиля: ${vehicleName}` : `Автомобиль: ${vehicleName}`}><VehicleBrandLogo brand={primaryCar?.brand} photo={primaryCar?.photo} /></div>
+      <div className="client-main"><strong>{client.name}</strong><span>{client.phone || "Телефон не указан"}</span><small className="client-vehicle">Авто: {vehicleName}</small><small>{client.cars.length} {client.cars.length === 1 ? "автомобиль" : "автомобиля"}</small><small className="client-spent">За всё время: {money(clientTotal(client))}</small></div>
+      {due.length > 0 && <div className="client-reminder-controls" onClick={event => event.stopPropagation()}>
+        <span className={`telegram-delivery-dot ${allDelivered ? "is-sent" : "is-pending"}`} title={allDelivered ? "Напоминание отправлено" : "Напоминание ещё не отправлено"} aria-label={allDelivered ? "Напоминание отправлено" : "Напоминание не отправлено"} />
+        {nextUnsent && <button type="button" className="telegram-send-btn" title="Отправить напоминание вручную" aria-label="Отправить напоминание вручную" disabled={sendingReminderId !== null} onClick={() => void sendManualReminder(nextUnsent)}><Send size={14} /></button>}
+      </div>}
+      <ChevronRight size={16} />
+    </div>;
+  };
   const carCard = (client: Client, car: Car) => <div className="car-card" key={car.id} onClick={() => openClientDetail(client, car.id)}><div className="car-card-photo">{car.photo ? <img src={car.photo} alt={`${car.brand} ${car.model}`} /> : <CarFront size={30} />}</div><div className="car-card-info"><span className="eyebrow">{client.name}</span><h3>{car.brand} {car.model}</h3><span className="plate">{car.plate}</span><small>{car.works.length} записей в истории</small><small className="car-spent">Потрачено: {money(carTotal(car))}</small></div><div className="card-actions"><button className="icon-btn" onClick={e => { e.stopPropagation(); setSelectedClientId(client.id); setSelectedCarId(car.id); openEditCar(car); }} title="Редактировать автомобиль"><Pencil size={15} /></button><button className="icon-btn danger-icon" onClick={e => { e.stopPropagation(); setSelectedClientId(client.id); setSelectedCarId(car.id); deleteCar(car.id); }} title="Удалить автомобиль"><Trash2 size={15} /></button></div></div>;
 
   if (authQuery.isLoading || (authQuery.data && cloudData.isLoading)) return <AccessLoading />;
