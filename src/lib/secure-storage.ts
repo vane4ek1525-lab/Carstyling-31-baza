@@ -66,7 +66,7 @@ function migratePlaintextKeys() {
 }
 
 export function hasSecureVault() {
-  return readMetadata() !== null;
+  return localStorage.getItem(META_KEY) !== null;
 }
 
 export function hasStoredGithubConfig() {
