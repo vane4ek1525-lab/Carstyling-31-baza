@@ -706,7 +706,8 @@ function ModalContent({ modal, setModal, selectedClient, selectedCar, editingCli
     return () => observer.disconnect();
   }, [geometryKey]);
   const startModalDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (window.matchMedia("(max-width: 760px)").matches) return;
+    // Touch interaction must never initiate window dragging, even if the device reports a wide viewport.
+    if (event.pointerType === "touch" || window.matchMedia("(max-width: 760px)").matches) return;
     if ((event.target as HTMLElement).closest("button,input,select,textarea")) return;
     const panel = modalPanelRef.current;
     if (!panel) return;
