@@ -2,6 +2,7 @@
 """Poll Telegram bot updates and send one 24-hour appointment reminder."""
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -9,16 +10,35 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 MOSCOW = ZoneInfo("Europe/Moscow")
-DATA_FILE = Path("data.json")
-STATE_FILE = Path(os.environ.get("TELEGRAM_STATE_PATH", ".telegram-state/state.json"))
 BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "")
+DATA_REPOSITORY = os.environ.get("CARSTYLING_DATA_REPOSITORY", "").strip()
+DATA_TOKEN = os.environ.get("CARSTYLING_DATA_TOKEN", "").strip()
+API = "https://api.github.com"
+
+
+def github_api(method: str, path: str, payload: dict | None = None) -> dict:
+    url = f"{API}/repos/{DATA_REPOSITORY}/contents/{urllib.parse.quote(path)}"
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
+    request = urllib.request.Request(url, data=body, method=method, headers={
+        "Authorization": f"Bearer {DATA_TOKEN}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json",
+    })
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            raw = response.read().decode("utf-8")
+        return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as error:
+        if error.code == 404 and method == "GET":
+            return {}
+        details = error.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"GitHub API {method} {path} failed ({error.code}): {details}") from error
 
 
 def telegram(method: str, payload: dict) -> dict:
@@ -32,22 +52,21 @@ def telegram(method: str, payload: dict) -> dict:
     return result
 
 
-def load_state() -> dict:
-    try:
-        value = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-        if isinstance(value, dict):
-            value.setdefault("offset", 0)
-            value.setdefault("connections", {})
-            value.setdefault("sent", [])
-            return value
-    except (OSError, json.JSONDecodeError):
-        pass
-    return {"offset": 0, "connections": {}, "sent": []}
+def read_private_json(path: str) -> tuple[dict, str | None]:
+    result = github_api("GET", path)
+    if not result:
+        return {}, None
+    content = base64.b64decode(result.get("content", "")).decode("utf-8")
+    value = json.loads(content)
+    return value if isinstance(value, dict) else {}, result.get("sha")
 
 
-def save_state(state: dict) -> None:
-    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+def write_private_json(path: str, value: dict, sha: str | None, message: str) -> None:
+    content = base64.b64encode(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).decode("ascii")
+    payload = {"message": message, "content": content}
+    if sha:
+        payload["sha"] = sha
+    github_api("PUT", path, payload)
 
 
 def send_text(chat_id: int | str, text: str) -> None:
@@ -76,13 +95,14 @@ def process_updates(data: dict, state: dict) -> None:
         text = (message.get("text") or "").strip()
         if not chat_id or not text:
             continue
-        if text.split()[0].split("@")[0] == "/stop":
+        command = text.split()[0].split("@")[0]
+        if command == "/stop":
             removed = [key for key, value in state["connections"].items() if str(value.get("chat_id")) == str(chat_id)]
             for key in removed:
                 state["connections"].pop(key, None)
             send_text(chat_id, "Уведомления CARSTYLING 31 отключены для этого Telegram-аккаунта.")
             continue
-        if text.startswith("/start"):
+        if command == "/start":
             parts = text.split(maxsplit=1)
             code = parts[1].strip() if len(parts) > 1 else ""
             client = by_code.get(code)
@@ -92,7 +112,6 @@ def process_updates(data: dict, state: dict) -> None:
                 send_text(chat_id, f"Telegram подключён к уведомлениям CARSTYLING 31 для клиента {client.get('name', '')}. Напоминание будет приходить за 24 часа до записи. Для отключения отправьте /stop.")
             else:
                 send_text(chat_id, "Не удалось подтвердить ссылку. Попросите студию CARSTYLING 31 создать новую ссылку подключения.")
-    save_state(state)
 
 
 def find_work(client: dict, work_id: object) -> dict | None:
@@ -104,10 +123,9 @@ def find_work(client: dict, work_id: object) -> dict | None:
 
 
 def render_message(template: str, client: dict, appointment: dict, work: dict) -> str:
-    services = work.get("services") or []
     lines = []
     total = 0.0
-    for service in services:
+    for service in work.get("services") or []:
         name = str(service.get("name") or "Услуга")
         try:
             price = float(service.get("price") or 0)
@@ -116,8 +134,11 @@ def render_message(template: str, client: dict, appointment: dict, work: dict) -
         total += price
         lines.append(f"• {name} — {price:,.0f} ₽".replace(",", " "))
     if not lines:
-        lines = [f"• {appointment.get('service') or 'Услуга'} — {float(appointment.get('price') or 0):,.0f} ₽".replace(",", " ")]
-        total = float(appointment.get("price") or 0)
+        try:
+            total = float(appointment.get("price") or 0)
+        except (TypeError, ValueError):
+            total = 0.0
+        lines = [f"• {appointment.get('service') or 'Услуга'} — {total:,.0f} ₽".replace(",", " ")]
     date_value = datetime.strptime(str(appointment["date"]), "%Y-%m-%d").strftime("%d.%m.%Y")
     values = {
         "name": str(client.get("name") or "клиент"),
@@ -139,6 +160,7 @@ def send_due_reminders(data: dict, state: dict) -> int:
     sent = set(state.get("sent", []))
     now = datetime.now(MOSCOW)
     delivered = 0
+    clients = all_clients(data)
     for appointment in data.get("appointments", []):
         if not isinstance(appointment, dict) or appointment.get("status") not in ("Запланирована", "Подтверждена"):
             continue
@@ -150,21 +172,19 @@ def send_due_reminders(data: dict, state: dict) -> int:
             start = datetime.strptime(f"{appointment['date']} {appointment.get('time') or '10:00'}", "%Y-%m-%d %H:%M").replace(tzinfo=MOSCOW)
         except (KeyError, ValueError):
             continue
-        due = start - timedelta(hours=24)
-        if now < due or now >= start:
+        if now < start - timedelta(hours=24) or now >= start:
             continue
         dedupe_key = f"{appointment.get('id')}:{appointment.get('date')}:{appointment.get('time')}"
         if dedupe_key in sent:
             continue
-        client = next((item for item in all_clients(data) if str(item.get("id")) == client_id), None)
+        client = next((item for item in clients if str(item.get("id")) == client_id), None)
         if not client:
             continue
         work = find_work(client, appointment.get("workId"))
-        if not work or work.get("status") in ("Отменено",):
+        if not work or work.get("status") == "Отменено":
             continue
-        message = render_message(template, client, appointment, work)
         try:
-            send_text(connection["chat_id"], message)
+            send_text(connection["chat_id"], render_message(template, client, appointment, work))
         except (urllib.error.URLError, RuntimeError) as error:
             print(f"Could not send reminder for appointment {appointment.get('id')}: {error}", file=sys.stderr)
             continue
@@ -178,13 +198,21 @@ def main() -> None:
     if not BOT_TOKEN:
         print("TELEGRAM_BOT_TOKEN secret is not configured; no messages sent.")
         return
-    if not DATA_FILE.exists():
-        raise FileNotFoundError("data.json was not found in the repository root. Connect the app to this private repository first.")
-    data = json.loads(DATA_FILE.read_text(encoding="utf-8"))
-    state = load_state()
+    if not DATA_REPOSITORY or not DATA_TOKEN:
+        raise RuntimeError("Set CARSTYLING_DATA_REPOSITORY and CARSTYLING_DATA_TOKEN secrets.")
+    data, _ = read_private_json("data.json")
+    if not data:
+        raise FileNotFoundError("data.json was not found in the configured private data repository.")
+    state, state_sha = read_private_json("telegram-state.json")
+    state.setdefault("offset", 0)
+    state.setdefault("connections", {})
+    state.setdefault("sent", [])
+    before = json.dumps(state, ensure_ascii=False, sort_keys=True)
     process_updates(data, state)
     delivered = send_due_reminders(data, state)
-    save_state(state)
+    after = json.dumps(state, ensure_ascii=False, sort_keys=True)
+    if after != before:
+        write_private_json("telegram-state.json", state, state_sha, "Обновить состояние Telegram-уведомлений")
     print(f"Telegram reminder run completed. Delivered: {delivered}; linked chats: {len(state['connections'])}.")
 
 
