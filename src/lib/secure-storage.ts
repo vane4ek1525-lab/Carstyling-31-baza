@@ -158,7 +158,7 @@ function schedulePersist() {
   writeTimer = setTimeout(() => {
     writeTimer = null;
     void persistSnapshot(snapshot, key).catch(() => undefined);
-  }, 80);
+  }, 20);
 }
 
 export async function flushSecureVault() {
