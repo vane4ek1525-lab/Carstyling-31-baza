@@ -538,7 +538,7 @@ function AccessLoading() {
 }
 
 function AccessScreen() {
-  const [mode, setMode] = useState<"unlock" | "migrate" | "connect">(() => {
+  const [mode] = useState<"unlock" | "migrate" | "connect">(() => {
     const vault = hasSecureVault();
     const config = hasStoredGithubConfig();
     return vault && config ? "unlock" : !vault && config ? "migrate" : "connect";
