@@ -23,6 +23,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm ci
+      - name: Test local vault encryption and migration
+        run: npm run test:local-vault
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Report full dependency tree (legacy Electron exception)
@@ -56,6 +58,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm ci
+      - name: Test local vault encryption and migration
+        run: npm run test:local-vault
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Report full dependency tree (legacy Electron exception)
