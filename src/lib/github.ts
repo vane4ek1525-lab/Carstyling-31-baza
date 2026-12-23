@@ -74,10 +74,10 @@ export async function cacheSet(data: RemoteData | null) {
 }
 export async function migrateLegacyCache() {
   const db = await openDb();
-  const stored = await new Promise<unknown>(resolve => {
+  const stored = await new Promise<unknown>((resolve, reject) => {
     const request = db.transaction("kv").objectStore("kv").get("remote");
     request.onsuccess = () => resolve(request.result ?? null);
-    request.onerror = () => resolve(null);
+    request.onerror = () => reject(request.error || new Error("Не удалось прочитать локальную офлайн-копию."));
   });
   if (!stored || isEncryptedLocalValue(stored)) return;
   const encrypted = await encryptLocalValue(stored);
