@@ -395,3 +395,15 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
 .settings-page label>textarea{display:block;width:100%;background:#0b131b;border:1px solid #263846;color:#e7f0f8;outline:0;border-radius:6px;padding:10px;margin-top:6px;font-size:12px;resize:vertical}.settings-help{font-size:10px;line-height:1.6;color:#71869a;margin:0 0 16px}.telegram-connect{margin-top:10px;font-size:10px;color:#7e94a8}.telegram-connect a{display:inline-flex;color:#79b8ed;text-decoration:underline;text-underline-offset:3px}.telegram-connect .outline-btn{margin-top:2px}
 
 @media(max-width:760px){.settings-page label>textarea{font-size:16px!important}}
+
+
+/* Telegram reminder delivery status in the client directory. */
+.client-reminder-controls{display:flex;align-items:center;gap:7px;flex-shrink:0;margin-left:auto}
+.telegram-delivery-dot{display:inline-block;width:9px;height:9px;border-radius:50%;box-shadow:0 0 8px currentColor}
+.telegram-delivery-dot.is-sent{background:#27d98a;color:#27d98a}
+.telegram-delivery-dot.is-pending{background:#f05261;color:#f05261}
+.telegram-send-btn{width:26px;height:26px;display:grid;place-items:center;border:1px solid #31506a;border-radius:6px;background:#132638;color:#8dcaff;padding:0}
+.telegram-send-btn:hover{border-color:#45a8f4;color:#d9efff;background:#173650}
+.telegram-send-btn:disabled{opacity:.45;cursor:wait}
+.client-reminder-controls+.client-row>svg{margin-left:0}
+@media(max-width:760px){.client-reminder-controls{gap:5px}.telegram-send-btn{width:24px;height:24px}.telegram-delivery-dot{width:8px;height:8px}}
