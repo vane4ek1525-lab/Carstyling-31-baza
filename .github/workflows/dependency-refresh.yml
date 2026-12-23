@@ -1,0 +1,33 @@
+name: Refresh compatible dependency fixes
+
+on:
+  push:
+    branches:
+      - security/dependabot-codeql
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Apply non-breaking npm security fixes
+        run: npm audit fix --no-fund
+      - name: Verify install, types and web build
+        run: |
+          npm ci
+          npm run check
+          npm run build
+      - name: Commit updated lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin security/dependabot-codeql
+          git add package-lock.json
+          git diff --cached --quiet || git commit -m "Apply compatible dependency security fixes"
+          git push
