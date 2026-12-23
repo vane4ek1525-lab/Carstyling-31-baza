@@ -93,6 +93,10 @@ def process_updates(data: dict, state: dict) -> None:
         for client in all_clients(data)
         if client.get("telegramConnectCode")
     }
+    valid_codes = {str(client.get("id")): str(client.get("telegramConnectCode")) for client in all_clients(data) if client.get("telegramConnectCode")}
+    for client_id, connection in list(state["connections"].items()):
+        if valid_codes.get(client_id) != connection.get("code"):
+            state["connections"].pop(client_id, None)
     for update in result.get("result", []):
         state["offset"] = max(int(state.get("offset", 0)), int(update.get("update_id", 0)) + 1)
         message = update.get("message") or {}
