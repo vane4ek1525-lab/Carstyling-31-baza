@@ -42,7 +42,7 @@ function ensureCrypto() {
   }
 }
 
-async function deriveKey(pin: string, salt: Uint8Array) {
+async function deriveKey(pin: string, salt: BufferSource) {
   ensureCrypto();
   const material = await crypto.subtle.importKey("raw", encoder.encode(pin), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey(
