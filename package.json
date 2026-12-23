@@ -14,7 +14,7 @@
     "test:local-vault": "node scripts/test-local-vault.mjs"
   },
   "dependencies": {
-    "lucide-react": "^0.453.0",
+    "lucide-react": "^1.94.0",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "@noble/ciphers": "2.5.0",
