@@ -133,8 +133,11 @@ export function restoreSession() {
   emit({ cfg, data: null, isSuccess: false, isLoading: Boolean(cfg), error: null });
   if (!cfg) return;
   startSync();
+  const epoch = sessionEpoch;
   void gh.cacheGet().then(cached => {
-    if (cached && snap.data === null && !snap.isSuccess) emit({ data: cached, isSuccess: true, isLoading: false });
+    if (epoch === sessionEpoch && snap.cfg === cfg && cached && snap.data === null && !snap.isSuccess) {
+      emit({ data: cached, isSuccess: true, isLoading: false });
+    }
   });
   void refetch();
 }
