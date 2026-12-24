@@ -561,3 +561,52 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
   .dashboard-layout .ranking-value { font-size: 8px; }
   .dashboard-layout .ranking-bar { height: 4px; }
 }
+
+
+/* Desktop refinement: narrower navigation and appropriately sized working dialogs. */
+@media (min-width: 761px) {
+  .sidebar { width: 184px !important; padding: 18px 10px 12px !important; }
+  .brand { gap: 7px; padding: 0 5px 15px !important; }
+  .brand-mark { width: 31px; height: 31px; }
+  .brand-name { font-size: 11px; }
+  .workspace { margin: 14px 5px 18px !important; padding: 7px 8px !important; font-size: 10px; }
+  .nav-label { padding: 0 9px 7px !important; font-size: 8px; }
+  .nav-label.second { margin-top: 17px !important; }
+  .nav-item { gap: 8px !important; padding: 7px 8px !important; margin: 1px 0 !important; font-size: 11px !important; }
+  .nav-item svg { width: 14px; height: 14px; }
+  .nav-count { font-size: 9px; padding: 1px 5px; }
+  .user-mini { padding: 11px 5px 9px !important; }
+  .main-content { padding-left: 22px; padding-right: 22px; }
+
+  .modal-backdrop { padding: 12px !important; }
+  .modal {
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: 84vh !important;
+    resize: none !important;
+    overflow: auto;
+  }
+  .modal-head { padding: 12px 15px 10px !important; }
+  .modal h2 { font-size: 17px !important; margin: 4px 0 0 !important; }
+  .modal form { padding: 12px 15px 15px !important; }
+  .modal label { margin-bottom: 8px !important; }
+  .modal label>input, .modal label>textarea, .modal label>select,
+  .modal select { padding: 7px 8px !important; margin-top: 4px !important; font-size: 11px; }
+  .modal .form-two { gap: 8px !important; }
+  .modal .appointment-mode { gap: 5px !important; margin: 0 0 9px !important; }
+  .modal .appointment-mode button { padding: 7px !important; font-size: 9px !important; }
+  .modal .category-tabs { gap: 4px !important; margin-bottom: 8px !important; padding-bottom: 3px !important; }
+  .modal .category-tabs button { padding: 6px 7px !important; font-size: 8px !important; }
+  .modal .service-selection-summary { padding: 6px 8px !important; margin-bottom: 7px !important; }
+  .modal .service-finance { gap: 6px !important; margin-bottom: 7px !important; }
+  .modal .service-options { gap: 4px !important; margin-bottom: 9px !important; }
+  .modal .service-option { padding: 5px 6px !important; }
+  .modal .damage-map-section { margin: 8px 0 !important; padding: 8px !important; }
+  .modal .full { margin-top: 3px !important; padding: 9px 12px !important; }
+
+  .modal-client, .modal-editClient, .modal-car, .modal-editCar { width: min(420px, calc(100vw - 36px)) !important; }
+  .modal-clientDetail, .modal-detail-modal { width: min(640px, calc(100vw - 36px)) !important; }
+  .modal-work { width: min(650px, calc(100vw - 36px)) !important; max-height: 82vh !important; }
+  .modal-appointment { width: min(520px, calc(100vw - 36px)) !important; max-height: 82vh !important; }
+  .modal-clientDetail .client-detail-window { max-height: calc(82vh - 55px) !important; }
+}
