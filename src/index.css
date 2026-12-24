@@ -610,3 +610,111 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
   .modal-appointment { width: min(520px, calc(100vw - 36px)) !important; max-height: 82vh !important; }
   .modal-clientDetail .client-detail-window { max-height: calc(82vh - 55px) !important; }
 }
+
+
+/* Unified desktop dialog standards.
+   max-width/max-height also constrain previously saved per-window geometry from older versions. */
+@media (min-width: 761px) {
+  .modal-backdrop {
+    padding: 18px !important;
+    overflow: auto !important;
+  }
+  .modal {
+    box-sizing: border-box;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: min(560px, calc(100vw - 36px)) !important;
+    max-height: calc(100vh - 36px) !important;
+    overflow: auto;
+    border-radius: 10px;
+  }
+  .modal-head {
+    min-height: 54px;
+    padding: 12px 16px !important;
+    align-items: center;
+  }
+  .modal h2 {
+    margin: 3px 0 0 !important;
+    font-size: 17px !important;
+    line-height: 1.25;
+  }
+  .modal form {
+    padding: 14px 16px 16px !important;
+  }
+  .modal label {
+    margin-bottom: 9px !important;
+    font-size: 10px;
+  }
+  .modal label > input,
+  .modal label > textarea,
+  .modal label > select {
+    min-height: 32px;
+    padding: 7px 9px !important;
+    margin-top: 4px !important;
+    font-size: 11px !important;
+  }
+  .modal .icon-btn {
+    width: 27px;
+    height: 27px;
+    flex: 0 0 auto;
+  }
+
+  /* Same standard size for short create/edit forms. */
+  .modal-client,
+  .modal-editClient,
+  .modal-car,
+  .modal-editCar {
+    width: 440px !important;
+    max-width: min(440px, calc(100vw - 36px)) !important;
+    max-height: min(520px, calc(100vh - 36px)) !important;
+  }
+
+  /* Detail windows share one larger standard. */
+  .modal-clientDetail,
+  .modal-detail-modal {
+    width: 700px !important;
+    max-width: min(700px, calc(100vw - 36px)) !important;
+    max-height: calc(100vh - 36px) !important;
+  }
+  .modal-clientDetail .client-detail-window {
+    max-height: calc(100vh - 105px) !important;
+    overflow: auto;
+  }
+
+  /* Work editor needs extra width for service categories and the damage map. */
+  .modal-work {
+    width: 760px !important;
+    max-width: min(760px, calc(100vw - 36px)) !important;
+    max-height: calc(100vh - 36px) !important;
+  }
+
+  /* Calendar appointment form uses the same compact form rhythm. */
+  .modal-appointment {
+    width: 560px !important;
+    max-width: min(560px, calc(100vw - 36px)) !important;
+    max-height: min(760px, calc(100vh - 36px)) !important;
+  }
+
+  /* Standalone calendar-day and finance dialogs are included in the same system. */
+  .day-appointments-modal {
+    width: 700px !important;
+    max-width: min(700px, calc(100vw - 36px)) !important;
+    max-height: calc(100vh - 36px) !important;
+  }
+  .day-appointments-list {
+    padding: 12px 16px 16px !important;
+  }
+  .day-appointment-card {
+    gap: 10px;
+    padding: 10px;
+    margin-bottom: 7px;
+  }
+  .finance-modal {
+    width: 740px !important;
+    max-width: min(740px, calc(100vw - 36px)) !important;
+    max-height: calc(100vh - 36px) !important;
+  }
+  .finance-content {
+    padding: 14px 16px 16px !important;
+  }
+}
