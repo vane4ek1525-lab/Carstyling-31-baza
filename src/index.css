@@ -506,3 +506,58 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
   .ranking-list { padding: 2px 16px 13px; }
   .ranking-row { padding: 8px 0; }
 }
+
+
+/* Second desktop density pass: client directory and dashboard, desktop only. */
+@media (min-width: 761px) {
+  /* Client directory: reduce row height by roughly half while retaining readable text. */
+  .clients-directory { max-width: 680px; }
+  .clients-directory .panel-head { padding: 10px 13px 8px; }
+  .clients-directory .panel-head p { margin-top: 3px; font-size: 9px; }
+  .clients-directory .panel h2 { font-size: 14px; }
+  .clients-directory .icon-btn { width: 25px; height: 25px; }
+  .clients-directory .search-box { height: 27px; margin: 0 10px 6px; padding: 0 8px; }
+  .clients-directory .client-row { min-height: 0; gap: 7px; padding: 5px 10px; }
+  .clients-directory .client-avatar { width: 25px; height: 25px; border-radius: 6px; }
+  .clients-directory .client-main strong { font-size: 10px; line-height: 1.15; }
+  .clients-directory .client-main span { margin-top: 1px; font-size: 9px; line-height: 1.15; }
+  .clients-directory .client-main small { margin-top: 1px; font-size: 8px; line-height: 1.15; }
+  .clients-directory .client-reminder-controls { gap: 4px; }
+  .clients-directory .telegram-delivery-dot { width: 7px; height: 7px; }
+  .clients-directory .telegram-send-btn { width: 22px; height: 22px; }
+
+  /* Dashboard: compact metric cards, actions, appointments and analytics. */
+  .dashboard-layout { gap: 9px; }
+  .dashboard-layout > .stats { gap: 7px; margin-bottom: 0; }
+  .dashboard-layout .stat-card { min-height: 0; padding: 8px 9px; gap: 8px; border-radius: 7px; }
+  .dashboard-layout .stat-icon { width: 25px; height: 25px; border-radius: 6px; }
+  .dashboard-layout .stat-icon svg { width: 15px; height: 15px; }
+  .dashboard-layout .stat-card span { font-size: 9px; line-height: 1.15; }
+  .dashboard-layout .stat-card strong { margin: 2px 0 0; font-size: 15px; line-height: 1.1; }
+  .dashboard-layout .stat-card small { margin-top: 1px; font-size: 8px; }
+  .dashboard-layout .overview-grid { gap: 8px; }
+  .dashboard-layout .panel-head { padding: 10px 12px 8px; }
+  .dashboard-layout .panel h2 { font-size: 14px; }
+  .dashboard-layout .panel-head p { margin-top: 3px; font-size: 9px; }
+  .dashboard-layout .quick-actions { gap: 6px; padding: 0 12px 12px; }
+  .dashboard-layout .quick-actions button { min-height: 0; padding: 9px 6px; gap: 5px; font-size: 9px; }
+  .dashboard-layout .quick-actions button svg { width: 15px; height: 15px; }
+  .dashboard-layout .appointment-mini { gap: 7px; padding: 7px 12px; font-size: 9px; }
+  .dashboard-layout .appointment-date { font-size: 8px; }
+  .dashboard-layout .appointment-date b { margin-left: 5px; }
+  .dashboard-layout .appointment-info strong { font-size: 10px; }
+  .dashboard-layout .appointment-info span,
+  .dashboard-layout .appointment-info small,
+  .dashboard-layout .appointment-status { font-size: 8px; }
+  .dashboard-layout .analytics-grid { gap: 8px; margin-top: 8px; }
+  .dashboard-layout .analytics-panel .panel-head { padding: 10px 12px 8px; }
+  .dashboard-layout .chart-wrap { padding: 0 10px 7px; }
+  .dashboard-layout .chart-wrap svg { min-height: 135px; max-height: 165px; }
+  .dashboard-layout .chart-empty { min-height: 110px; }
+  .dashboard-layout .ranking-list { padding: 2px 12px 10px; }
+  .dashboard-layout .ranking-row { grid-template-columns: 22px minmax(70px,1fr) 55px auto; gap: 6px; padding: 6px 0; }
+  .dashboard-layout .ranking-client strong { font-size: 9px; }
+  .dashboard-layout .ranking-client span,
+  .dashboard-layout .ranking-value { font-size: 8px; }
+  .dashboard-layout .ranking-bar { height: 4px; }
+}
