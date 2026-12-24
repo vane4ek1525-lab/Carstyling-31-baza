@@ -410,3 +410,14 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
 
 .client-row{cursor:pointer}
 .telegram-action-notice{margin:0 16px 10px;padding:8px 10px;border:1px solid rgba(39,217,138,.25);border-radius:6px;background:rgba(39,217,138,.07);color:#91e7bd;font-size:10px;line-height:1.45}
+
+
+/* iOS Safari: prevent focus zoom on the PIN/login screen and avoid carrying zoom into the app. */
+@media (max-width: 760px) {
+  .access-form input,
+  .access-form textarea,
+  .access-form select {
+    font-size: 16px !important;
+    -webkit-text-size-adjust: 100%;
+  }
+}
