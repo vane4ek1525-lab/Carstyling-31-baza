@@ -131,10 +131,10 @@ def find_work(client: dict, work_id: object) -> dict | None:
     return None
 
 
-def render_message(template: str, client: dict, appointment: dict, work: dict) -> str:
+def render_message(template: str, client: dict, appointment: dict, work: dict | None) -> str:
     lines = []
     total = 0.0
-    for service in work.get("services") or []:
+    for service in (work or {}).get("services") or []:
         name = str(service.get("name") or "Услуга")
         try:
             price = float(service.get("price") or 0)
@@ -142,19 +142,27 @@ def render_message(template: str, client: dict, appointment: dict, work: dict) -
             price = 0.0
         total += price
         lines.append(f"• {name} — {price:,.0f} ₽".replace(",", " "))
+    total_text = f"{total:,.0f} ₽".replace(",", " ")
     if not lines:
-        try:
-            total = float(appointment.get("price") or 0)
-        except (TypeError, ValueError):
-            total = 0.0
-        lines = [f"• {appointment.get('service') or 'Услуга'} — {total:,.0f} ₽".replace(",", " ")]
+        service_name = appointment.get("service")
+        raw_price = appointment.get("price")
+        if service_name or raw_price not in (None, ""):
+            try:
+                total = float(raw_price or 0)
+            except (TypeError, ValueError):
+                total = 0.0
+            lines = [f"• {service_name or 'Услуга'} — {total:,.0f} ₽".replace(",", " ")]
+            total_text = f"{total:,.0f} ₽".replace(",", " ")
+        else:
+            lines = ["• Детали услуги уточняются"]
+            total_text = "не указана"
     date_value = datetime.strptime(str(appointment["date"]), "%Y-%m-%d").strftime("%d.%m.%Y")
     values = {
         "name": str(client.get("name") or "клиент"),
         "date": date_value,
         "time": str(appointment.get("time") or ""),
         "services": "\n".join(lines),
-        "total": f"{total:,.0f} ₽".replace(",", " "),
+        "total": total_text,
     }
     return re.sub(r"\{(name|date|time|services|total)\}", lambda match: values[match.group(1)], template)
 
@@ -191,9 +199,12 @@ def process_manual_requests(data: dict, state: dict) -> int:
         client = next((item for item in clients if str(item.get("id")) == client_id), None)
         connection = connections.get(client_id)
         work = find_work(client, appointment.get("workId")) if client else None
-        if not connection or not client or not work or work.get("status") == "Отменено":
-            deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": "Нет привязанного Telegram-чата или связанной записи о работе."}
+        if not connection or not client:
+            deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": "Нет привязанного Telegram-чата или карточки клиента."}
             remaining.append(request)
+            continue
+        if work and work.get("status") == "Отменено":
+            deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": "Связанная работа отменена."}
             continue
         try:
             send_text(connection["chat_id"], render_message(template, client, appointment, work))
@@ -243,9 +254,11 @@ def send_due_reminders(data: dict, state: dict) -> int:
         if not client:
             continue
         work = find_work(client, appointment.get("workId"))
-        if not work or work.get("status") == "Отменено":
+        if work and work.get("status") == "Отменено":
+            deliveries[dedupe_key] = {"status": "failed", "attempted_at": now.isoformat(), "error": "Связанная работа отменена."}
             continue
         try:
+            # Appointment details are sufficient for a reminder when its work link is missing.
             send_text(connection["chat_id"], render_message(template, client, appointment, work))
         except (urllib.error.URLError, RuntimeError) as error:
             print(f"Could not send reminder for appointment {appointment.get('id')}: {error}", file=sys.stderr)
