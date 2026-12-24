@@ -24,6 +24,7 @@ class ManualReminderTests(unittest.TestCase):
             "workId": 90,
             "status": "Запланирована",
             "service": "Полировка фар",
+            "price": 3500,
         }
         data = {
             "studioSettings": {
