@@ -142,19 +142,27 @@ def render_message(template: str, client: dict, appointment: dict, work: dict | 
             price = 0.0
         total += price
         lines.append(f"• {name} — {price:,.0f} ₽".replace(",", " "))
+    total_text = f"{total:,.0f} ₽".replace(",", " ")
     if not lines:
-        try:
-            total = float(appointment.get("price") or 0)
-        except (TypeError, ValueError):
-            total = 0.0
-        lines = [f"• {appointment.get('service') or 'Услуга'} — {total:,.0f} ₽".replace(",", " ")]
+        service_name = appointment.get("service")
+        raw_price = appointment.get("price")
+        if service_name or raw_price not in (None, ""):
+            try:
+                total = float(raw_price or 0)
+            except (TypeError, ValueError):
+                total = 0.0
+            lines = [f"• {service_name or 'Услуга'} — {total:,.0f} ₽".replace(",", " ")]
+            total_text = f"{total:,.0f} ₽".replace(",", " ")
+        else:
+            lines = ["• Детали услуги уточняются"]
+            total_text = "не указана"
     date_value = datetime.strptime(str(appointment["date"]), "%Y-%m-%d").strftime("%d.%m.%Y")
     values = {
         "name": str(client.get("name") or "клиент"),
         "date": date_value,
         "time": str(appointment.get("time") or ""),
         "services": "\n".join(lines),
-        "total": f"{total:,.0f} ₽".replace(",", " "),
+        "total": total_text,
     }
     return re.sub(r"\{(name|date|time|services|total)\}", lambda match: values[match.group(1)], template)
 
