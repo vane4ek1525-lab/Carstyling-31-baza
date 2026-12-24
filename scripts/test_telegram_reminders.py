@@ -70,8 +70,9 @@ class ManualReminderTests(unittest.TestCase):
     def test_automatic_send_uses_appointment_details_when_linked_work_is_missing(self):
         data, state = self.make_data()
         data["studioSettings"]["telegramEnabled"] = True
-        data["appointments"][0]["date"] = reminders.datetime.now(reminders.MOSCOW).strftime("%Y-%m-%d")
-        data["appointments"][0]["time"] = (reminders.datetime.now(reminders.MOSCOW) + reminders.timedelta(minutes=30)).strftime("%H:%M")
+        future = reminders.datetime.now(reminders.MOSCOW) + reminders.timedelta(minutes=30)
+        data["appointments"][0]["date"] = future.strftime("%Y-%m-%d")
+        data["appointments"][0]["time"] = future.strftime("%H:%M")
         data["clients"][0]["cars"][0]["works"] = []
         state["manualQueue"] = []
         with patch.object(reminders, "send_text") as send:
