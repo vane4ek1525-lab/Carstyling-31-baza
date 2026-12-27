@@ -6,6 +6,7 @@ import base64
 import json
 import os
 import re
+import random
 import sys
 import urllib.error
 import urllib.parse
@@ -19,6 +20,53 @@ BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 DATA_REPOSITORY = os.environ.get("CARSTYLING_DATA_REPOSITORY", "").strip()
 DATA_TOKEN = os.environ.get("CARSTYLING_DATA_TOKEN", "").strip()
 API = "https://api.github.com"
+
+
+DEFAULT_REMINDER_TEMPLATE = "Здравствуйте, {name}! Напоминаем о вашей записи в CARSTYLING 31.\\nДата: {date}\\nВремя: {time}\\nУслуги:\\n{services}\\nИтого: {total}"
+REMINDER_TEMPLATES = [
+    "👋 {name}, завтра встречаемся в CARSTYLING 31! Ваш автомобиль уже в расписании.\\n\\n📅 {date} · ⏰ {time}\\n🔧 Что будем делать:\\n{services}\\n\\n💳 Итого: {total}\\nЕсли удобно, подготовьте оплату наличными. До встречи!",
+    "🚗 Пора навести красоту! {name}, напоминаем о вашей записи в CARSTYLING 31.\\n\\n🗓 {date} в {time}\\n✨ План работ:\\n{services}\\n\\n💰 Стоимость: {total}\\nПо возможности — оплата наличными. Ждём вас!",
+    "✨ Завтра ваш автомобиль станет ещё лучше!\\n{name}, будем ждать вас в CARSTYLING 31.\\n\\n📅 {date}\\n⏰ {time}\\n🛠 {services}\\n\\nИтого: {total}\\nЕсли есть возможность, возьмите наличные. До скорой встречи!",
+    "🔥 CARSTYLING 31 уже готовится к вашей записи, {name}!\\n\\nВстречаемся {date} в {time}.\\nВаш план работ:\\n{services}\\n\\n💵 Итого: {total}\\nПо возможности подготовьте наличные — до встречи!",
+    "🚘 У вашего автомобиля завтра важный день!\\n{name}, напоминаем: ждём вас в CARSTYLING 31.\\n\\n📅 {date} · {time}\\n🔧 {services}\\n\\n💰 Итого: {total}\\nБудет удобно оплатить наличными — будем признательны. До встречи!",
+    "😎 Всё по плану, {name}! Ваша запись в CARSTYLING 31 уже близко.\\n\\n🗓 {date} в {time}\\n✨ Запланировано:\\n{services}\\n\\nИтого: {total}\\nПо возможности возьмите наличные. До завтра!",
+    "🧽 Блеск, аккуратность и внимание к деталям — всё готово к встрече!\\n{name}, ждём вас {date} в {time}.\\n\\n🔧 {services}\\n💰 Итого: {total}\\nЕсли удобно, оплату можно подготовить наличными. CARSTYLING 31 на связи!",
+    "📣 {name}, небольшое напоминание от CARSTYLING 31!\\nЗавтра ваша запись: {date}, {time}.\\n\\nРаботы по автомобилю:\\n{services}\\n\\nОбщая сумма: {total}\\nПо возможности — наличными. До встречи!",
+    "⚡ Ваш автомобиль уже в нашем плане на завтра!\\n{name}, ждём вас {date} в {time}.\\n\\n🛠 {services}\\n\\n💳 Итого к оплате: {total}\\nЕсли несложно, подготовьте наличные. До встречи в CARSTYLING 31!",
+    "🌟 Завтра уделим вашему автомобилю заслуженное внимание.\\n{name}, ваша запись в CARSTYLING 31: {date} в {time}.\\n\\n🔧 Список работ:\\n{services}\\n💰 Итого: {total}\\nПо возможности подготовьте оплату наличными. До скорого!",
+    "👋 На связи CARSTYLING 31! {name}, напоминаем о завтрашней встрече.\\n\\n📅 {date}\\n⏰ {time}\\n🚗 Услуги:\\n{services}\\n\\nСумма: {total}\\nЕсли удобно, возьмите наличные. Будем ждать!",
+    "🎯 Запись подтверждена расписанием CARSTYLING 31!\\n{name}, увидимся {date} в {time}.\\n\\nВаши работы:\\n{services}\\n\\n💰 Итого: {total}\\nПо возможности оплатите наличными. До встречи!",
+    "🚀 Завтра работаем над вашим автомобилем!\\n{name}, ждём вас в CARSTYLING 31 {date} к {time}.\\n\\n🔧 {services}\\n\\nИтого по записи: {total}\\nЕсли есть возможность, подготовьте наличные. До завтра!",
+    "🔔 Чтобы планы не потерялись: {name}, ваша запись в CARSTYLING 31 уже завтра.\\n\\n📆 {date} · {time}\\n🧰 {services}\\n\\n💵 Итого: {total}\\nПо возможности возьмите наличные. До встречи!",
+    "🚗 Ваш автомобиль скоро заедет к нам за обновлением!\\n{name}, ждём вас {date} в {time}.\\n\\nПлан работ:\\n{services}\\n\\nСтоимость: {total}\\nПо возможности подготовьте наличные. CARSTYLING 31!",
+    "✨ Маленькое напоминание о большом преображении!\\n{name}, завтра ждём вас в CARSTYLING 31.\\n\\n⏰ {time} · 📅 {date}\\n🔧 {services}\\n\\n💰 Итого: {total}\\nЕсли удобно, оплата наличными. До встречи!",
+    "🛠 Мы уже знаем, чем займёмся завтра!\\n{name}, ваша запись назначена на {date} в {time}.\\n\\n{services}\\n\\nИтого: {total}\\nПо возможности подготовьте наличные. До встречи в CARSTYLING 31!",
+    "😃 До встречи осталось совсем немного, {name}!\\nCARSTYLING 31 ждёт вас {date} в {time}.\\n\\n🚘 Запланировано:\\n{services}\\n\\n💳 Общая сумма: {total}\\nБудет удобно, если подготовите наличные.",
+    "📍 Напоминаем маршрут к отличному результату!\\n{name}, ждём вас в CARSTYLING 31 {date} в {time}.\\n\\n🔧 {services}\\n💰 Итого: {total}\\nПо возможности — наличными. До встречи!",
+    "🔥 Завтра ваш автомобиль в центре внимания!\\n{name}, не забудьте о записи: {date}, {time}.\\n\\nЧто делаем:\\n{services}\\n\\nИтого: {total}\\nЕсли удобно, подготовьте наличные. Команда CARSTYLING 31 будет ждать!",
+    "👀 {name}, мы вас не теряем — завтра ждём в CARSTYLING 31!\\n\\n📅 {date} в {time}\\n🔧 Ваш заказ:\\n{services}\\n\\n💰 Сумма: {total}\\nПо возможности возьмите наличные. До скорой встречи!",
+    "🌈 Время для заботы об автомобиле!\\n{name}, напоминаем о записи на {date} в {time}.\\n\\n✨ Услуги:\\n{services}\\n\\nК оплате: {total}\\nЕсли есть возможность, наличными. До встречи в CARSTYLING 31!",
+    "📅 Уже завтра — ваша запись в CARSTYLING 31, {name}!\\nВремя встречи: {time}.\\n\\n🚘 Работы:\\n{services}\\n\\n💵 Итого: {total}\\nПо возможности подготовьте наличные. Ждём вас!",
+    "🤝 {name}, всё готово к нашей встрече!\\nЖдём вас {date} в {time} в CARSTYLING 31.\\n\\nПлан работ:\\n{services}\\n\\nОбщая стоимость: {total}\\nЕсли удобно, оплата наличными. До завтра!",
+    "⚙️ Ваш автомобиль записан — мы всё помним!\\n{name}, ждём вас {date} в {time}.\\n\\n🔧 {services}\\n💰 Итого: {total}\\nПо возможности возьмите наличные. До встречи в CARSTYLING 31!",
+    "💎 Хороший уход начинается с точной записи!\\n{name}, напоминаем: {date} в {time} ждём вас в CARSTYLING 31.\\n\\nУслуги:\\n{services}\\n\\nИтого: {total}\\nЕсли удобно, подготовьте наличные.",
+    "🚦 Завтра ваш визит по расписанию!\\n{name}, CARSTYLING 31 ждёт вас в {time}, {date}.\\n\\n🧰 {services}\\n\\n💰 К оплате: {total}\\nПо возможности — наличными. До встречи!",
+    "🎉 До встречи в CARSTYLING 31!\\n{name}, ваша запись уже завтра — {date} в {time}.\\n\\n🚗 Будем выполнять:\\n{services}\\n\\nИтого: {total}\\nЕсли можете, подготовьте оплату наличными.",
+    "🧼 Чистый стиль начинается с деталей.\\n{name}, ждём вас {date} в {time} в CARSTYLING 31.\\n\\nВаш список услуг:\\n{services}\\n\\n💳 Итого: {total}\\nПо возможности подготовьте наличные. До встречи!",
+    "📲 Это напоминание от CARSTYLING 31: {name}, завтра ждём вас в {time}!\\n\\nДата: {date}\\nЗапланировано:\\n{services}\\n\\nИтого: {total}\\nЕсли удобно, возьмите наличные. До встречи!"
+]
+
+
+def select_message_template(settings: dict, state: dict) -> str:
+    """Use a user-defined template when customized; otherwise rotate 30 variants without immediate repeats."""
+    configured = str(settings.get("telegramMessageTemplate") or "").strip()
+    if configured and configured != DEFAULT_REMINDER_TEMPLATE:
+        return configured
+    previous = state.get("lastReminderTemplateIndex")
+    choices = [index for index in range(len(REMINDER_TEMPLATES)) if index != previous]
+    selected = random.choice(choices)
+    state["lastReminderTemplateIndex"] = selected
+    return REMINDER_TEMPLATES[selected]
 
 
 def github_api(method: str, path: str, payload: dict | None = None) -> dict:
@@ -185,7 +233,7 @@ def process_manual_requests(data: dict, state: dict) -> int:
     remaining = []
     delivered = 0
     settings = data.get("studioSettings") or {}
-    template = str(settings.get("telegramMessageTemplate") or "Здравствуйте, {name}! Напоминаем о записи {date} в {time}.\\nУслуги:\\n{services}\\nИтого: {total}")
+    template = select_message_template(settings, state)
     for request in queue:
         if not isinstance(request, dict):
             continue
@@ -230,7 +278,7 @@ def send_due_reminders(data: dict, state: dict) -> int:
     if not settings.get("telegramEnabled"):
         print("Telegram reminders are disabled in app settings.")
         return 0
-    template = str(settings.get("telegramMessageTemplate") or "Здравствуйте, {name}! Напоминаем о записи {date} в {time}.\nУслуги:\n{services}\nИтого: {total}")
+    template = select_message_template(settings, state)
     connections = state.get("connections", {})
     sent = set(state.get("sent", []))
     deliveries = state.setdefault("deliveries", {})
