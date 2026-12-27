@@ -58,13 +58,24 @@ REMINDER_TEMPLATES = [
 
 
 def select_message_template(settings: dict, state: dict) -> str:
-    """Use a user-defined template when customized; otherwise rotate 30 variants without immediate repeats."""
+    """Use a custom template when configured; otherwise shuffle all 30 before repeating."""
     configured = str(settings.get("telegramMessageTemplate") or "").strip()
     if configured and configured != DEFAULT_REMINDER_TEMPLATE:
         return configured
-    previous = state.get("lastReminderTemplateIndex")
-    choices = [index for index in range(len(REMINDER_TEMPLATES)) if index != previous]
-    selected = random.choice(choices)
+    remaining = state.get("remainingReminderTemplateIndices")
+    if not isinstance(remaining, list) or any(
+        not isinstance(index, int) or index < 0 or index >= len(REMINDER_TEMPLATES)
+        for index in remaining
+    ) or len(set(remaining)) != len(remaining):
+        remaining = []
+    if not remaining:
+        remaining = list(range(len(REMINDER_TEMPLATES)))
+        random.shuffle(remaining)
+        previous = state.get("lastReminderTemplateIndex")
+        if len(remaining) > 1 and remaining[0] == previous:
+            remaining[0], remaining[1] = remaining[1], remaining[0]
+    selected = remaining.pop()
+    state["remainingReminderTemplateIndices"] = remaining
     state["lastReminderTemplateIndex"] = selected
     return REMINDER_TEMPLATES[selected]
 
