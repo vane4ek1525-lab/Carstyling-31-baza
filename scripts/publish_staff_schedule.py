@@ -214,6 +214,14 @@ def fetch_published_envelope() -> dict | None:
         raise
 
 
+def current_settings() -> tuple[dict, dict]:
+    data = read_private_json("data.json")
+    if not data:
+        raise RuntimeError("Private data.json is empty or unavailable.")
+    share = read_private_json("staff-share.json")
+    return data, share
+
+
 def check_changed() -> bool:
     data, share = current_settings()
     token = str(share.get("token") or "")
