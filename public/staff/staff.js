@@ -1,5 +1,5 @@
 (() => {
-  const params = new URLSearchParams(window.location.search);
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
   const token = params.get("key") || "";
   const list = document.getElementById("list");
   const updated = document.getElementById("updated");
