@@ -124,7 +124,7 @@ class ReminderTests(unittest.TestCase):
 
     def test_rotation_does_not_repeat_previous_index(self):
         state = {"lastReminderTemplateIndex": 7}
-        with patch.object(reminders.random, "choice", side_effect=lambda values: values[0]):
+        with patch.object(reminders.random, "shuffle", side_effect=lambda values: values.reverse()):
             selected = reminders.select_message_template({"telegramMessageTemplate": reminders.DEFAULT_REMINDER_TEMPLATE}, state)
         self.assertNotEqual(state["lastReminderTemplateIndex"], 7)
         self.assertIn("{name}", selected)
