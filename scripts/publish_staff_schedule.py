@@ -143,7 +143,8 @@ def build_public_schedule(data: dict, today: date | None = None, now: datetime |
             service_name = str(appointment.get("service") or "").strip()
             category = str(appointment.get("category") or "").strip()
             services = [{"category": category, "name": service_name}] if service_name else []
-        append_record(client, car, str(appointment["date"]), appointment.get("time"), services, status)
+        display_status = str(linked_work.get("status")) if linked_work and linked_work.get("status") in ("Запланировано", "В работе") else status
+        append_record(client, car, str(appointment["date"]), appointment.get("time"), services, display_status)
         if work_id is not None:
             represented_work_ids.add(str(work_id))
         represented_slots.add((str(client.get("id")), str(appointment.get("carId") or ""), str(appointment.get("date")), str(appointment.get("time") or "")))
