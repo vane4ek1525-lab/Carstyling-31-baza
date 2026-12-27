@@ -1,9 +1,13 @@
 import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from publish_staff_schedule import build_public_schedule, decrypt_public_payload, encrypt_public_payload
+from publish_staff_schedule import build_public_schedule, check_changed, decrypt_public_payload, encrypt_public_payload
 
 
 class StaffScheduleTests(unittest.TestCase):
@@ -72,6 +76,24 @@ class StaffScheduleTests(unittest.TestCase):
         result = build_public_schedule(data, date(2026, 12, 27), now)
         self.assertNotIn("Прошедшая работа", str(result))
         self.assertIn("Будущая работа", str(result))
+
+    def test_check_changed_handles_disabled_link_without_existing_feed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "github-output.txt"
+            with patch("publish_staff_schedule.read_private_json", side_effect=[self.data, {"enabled": False, "token": ""}]), \
+                 patch("publish_staff_schedule.fetch_published_envelope", return_value=None), \
+                 patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
+                self.assertFalse(check_changed())
+            self.assertIn("changed=false", output.read_text(encoding="utf-8"))
+
+    def test_check_changed_requests_publication_for_new_link(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "github-output.txt"
+            with patch("publish_staff_schedule.read_private_json", side_effect=[self.data, {"enabled": True, "token": "ab" * 32}]), \
+                 patch("publish_staff_schedule.fetch_published_envelope", return_value=None), \
+                 patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
+                self.assertTrue(check_changed())
+            self.assertIn("changed=true", output.read_text(encoding="utf-8"))
 
     def test_excludes_records_before_today(self):
         result = build_public_schedule(self.data, date(2026, 12, 29))
