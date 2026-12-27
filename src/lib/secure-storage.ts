@@ -141,7 +141,9 @@ export function decryptLocalValue(value: string, context: string) {
 
 export const secureStorage = {
   getItem(key: string): string | null {
-    if (!key.startsWith(PREFIX) || key === META_KEY) return localStorage.getItem(key);
+    if (!key.startsWith(PREFIX) || key === META_KEY) {
+      throw new Error("Недопустимый ключ защищённого хранилища");
+    }
     if (!activeKey) return null;
     const raw = localStorage.getItem(key);
     if (raw === null) return null;
@@ -152,8 +154,7 @@ export const secureStorage = {
   },
   setItem(key: string, value: string) {
     if (!key.startsWith(PREFIX) || key === META_KEY) {
-      localStorage.setItem(key, value);
-      return;
+      throw new Error("Недопустимый ключ защищённого хранилища");
     }
     if (!activeKey) throw new Error("Сначала разблокируйте приложение PIN-кодом");
     localStorage.setItem(key, encryptWithKey(value, activeKey, key));
