@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Poll Telegram bot updates and send one 24-hour appointment reminder."""
+"""Poll Telegram bot updates and send reminders at 18:00 the day before an appointment."""
 from __future__ import annotations
 
 import base64
@@ -118,7 +118,7 @@ def process_updates(data: dict, state: dict) -> None:
             if client:
                 client_id = str(client.get("id"))
                 state["connections"][client_id] = {"chat_id": chat_id, "code": code}
-                send_text(chat_id, f"Telegram подключён к уведомлениям CARSTYLING 31 для клиента {client.get('name', '')}. Напоминание будет приходить за 24 часа до записи. Для отключения отправьте /stop.")
+                send_text(chat_id, f"Telegram подключён к уведомлениям CARSTYLING 31 для клиента {client.get('name', '')}. Напоминание будет приходить в 18:00 накануне записи. Для отключения отправьте /stop.")
             else:
                 send_text(chat_id, "Не удалось подтвердить ссылку. Попросите студию CARSTYLING 31 создать новую ссылку подключения.")
 
@@ -244,7 +244,10 @@ def send_due_reminders(data: dict, state: dict) -> int:
             start = datetime.strptime(f"{appointment['date']} {appointment.get('time') or '10:00'}", "%Y-%m-%d %H:%M").replace(tzinfo=MOSCOW)
         except (KeyError, ValueError):
             continue
-        if now < start - timedelta(hours=24) or now >= start:
+        reminder_at = (start - timedelta(days=1)).replace(hour=18, minute=0, second=0, microsecond=0)
+        # If a polling run is delayed, send as soon as possible after 18:00,
+        # but never after the appointment has started.
+        if now < reminder_at or now >= start:
             continue
         dedupe_key = appointment_key(appointment)
         if dedupe_key in sent:
