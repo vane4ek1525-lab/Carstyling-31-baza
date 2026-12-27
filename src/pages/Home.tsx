@@ -852,11 +852,12 @@ function CalendarView({ month, setMonth, appointments, clients, onAdd, onDayClic
 function PhoneActions({ phone }: { phone?: string }) {
   const [copied, setCopied] = useState(false);
   if (!phone) return <span>Телефон не указан</span>;
-  const tel = phone.replace(/[^\d+]/g, "");
+  const telDigits = phone.replace(/\D/g, "");
+  const canCall = telDigits.length >= 3 && telDigits.length <= 15;
   const copyPhone = async () => {
     try { await navigator.clipboard.writeText(phone); setCopied(true); window.setTimeout(() => setCopied(false), 1400); } catch { /* clipboard may be unavailable */ }
   };
-  return <span className="phone-actions"><a href={`tel:${tel}`} onClick={e => e.stopPropagation()}>{phone}</a><button type="button" onClick={e => { e.stopPropagation(); void copyPhone(); }} title="Скопировать номер">{copied ? "Скопировано" : "Копировать"}</button></span>;
+  return <span className="phone-actions">{canCall ? <a href={`tel:${telDigits}`} onClick={e => e.stopPropagation()}>{phone}</a> : <span>{phone}</span>}<button type="button" onClick={e => { e.stopPropagation(); void copyPhone(); }} title="Скопировать номер">{copied ? "Скопировано" : "Копировать"}</button></span>;
 }
 
 function DayAppointmentsModal({ date, appointments, clients, onClose, onStatusChange }: { date: string; appointments: Appointment[]; clients: Client[]; onClose: () => void; onStatusChange: (id: number, status: AppointmentStatus) => void }) {
