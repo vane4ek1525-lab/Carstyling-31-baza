@@ -158,10 +158,40 @@ def build_public_schedule(data: dict, today: date | None = None) -> dict:
     return {"updatedAt": str(data.get("updatedAt") or ""), "appointments": records}
 
 
-def fetch_published(token: str) -> dict | None:
-    if not token or len(token) != 64 or any(char not in "0123456789abcdef" for char in token):
-        return None
-    url = f"{PAGES_BASE_URL}staff-feed/{token}.json"
+def encrypt_public_payload(payload: dict, token: str) -> dict:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    if len(token) != 64 or any(char not in "0123456789abcdef" for char in token):
+        raise ValueError("Invalid staff share key.")
+    nonce = os.urandom(12)
+    ciphertext = AESGCM(bytes.fromhex(token)).encrypt(
+        nonce,
+        json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+        None,
+    )
+    return {
+        "algorithm": "AES-256-GCM",
+        "iv": base64.b64encode(nonce).decode("ascii"),
+        "data": base64.b64encode(ciphertext).decode("ascii"),
+    }
+
+
+def decrypt_public_payload(envelope: dict, token: str) -> dict:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    if envelope.get("algorithm") != "AES-256-GCM":
+        raise ValueError("Unsupported staff schedule encryption.")
+    nonce = base64.b64decode(envelope["iv"], validate=True)
+    ciphertext = base64.b64decode(envelope["data"], validate=True)
+    plaintext = AESGCM(bytes.fromhex(token)).decrypt(nonce, ciphertext, None)
+    value = json.loads(plaintext.decode("utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError("Invalid staff schedule payload.")
+    return value
+
+
+def fetch_published_envelope() -> dict | None:
+    url = f"{PAGES_BASE_URL}staff-feed/data.enc.json"
     request = urllib.request.Request(url, headers={"Cache-Control": "no-cache", "Pragma": "no-cache"})
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
@@ -173,32 +203,29 @@ def fetch_published(token: str) -> dict | None:
         raise
 
 
-def current_settings() -> tuple[dict, dict]:
-    data = read_private_json("data.json")
-    if not data:
-        raise RuntimeError("Private data.json is empty or unavailable.")
-    share = read_private_json("staff-share.json")
-    return data, share
-
-
 def check_changed() -> bool:
     data, share = current_settings()
     token = str(share.get("token") or "")
     enabled = share.get("enabled") is True and len(token) == 64 and all(char in "0123456789abcdef" for char in token)
-    expected = build_public_schedule(data) if enabled else None
-    current = fetch_published(token) if token else None
-    changed = (expected is not None and current != expected) or (expected is None and current is not None)
-    previous = share.get("previousTokens") if isinstance(share.get("previousTokens"), list) else []
-    for old_token in previous:
-        if old_token != token and fetch_published(str(old_token)):
+    current = fetch_published_envelope()
+    if enabled:
+        expected = build_public_schedule(data)
+        if current is None:
             changed = True
+        else:
+            try:
+                changed = decrypt_public_payload(current, token) != expected
+            except Exception:
+                # A rotated key cannot decrypt the old snapshot, so publish a fresh one.
+                changed = True
+    else:
+        changed = current is not None
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as file:
-            file.write(f"changed={'true' if changed else 'false'}\n")
+            file.write(f"changed={'true' if changed else 'false'}\\n")
     print(f"Staff schedule publication required: {changed}")
     return changed
-
 
 def prepare_public_files() -> None:
     data, share = current_settings()
@@ -209,8 +236,9 @@ def prepare_public_files() -> None:
     enabled = share.get("enabled") is True and len(token) == 64 and all(char in "0123456789abcdef" for char in token)
     if enabled:
         payload = build_public_schedule(data)
-        target = FEED_DIR / f"{token}.json"
-        target.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        target = FEED_DIR / "data.enc.json"
+        envelope = encrypt_public_payload(payload, token)
+        target.write_text(json.dumps(envelope, separators=(",", ":")), encoding="utf-8")
         print(f"Prepared a sanitized staff schedule with {len(payload['appointments'])} upcoming records.")
     else:
         print("Staff sharing is disabled; the next Pages deployment removes the public schedule feed.")
