@@ -1,5 +1,6 @@
 import unittest
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from publish_staff_schedule import build_public_schedule, decrypt_public_payload, encrypt_public_payload
 
@@ -57,6 +58,19 @@ class StaffScheduleTests(unittest.TestCase):
         self.assertEqual(decrypt_public_payload(envelope, token), payload)
         with self.assertRaises(Exception):
             decrypt_public_payload(envelope, "cd" * 32)
+
+    def test_excludes_same_day_records_that_have_already_started(self):
+        data = json.loads(json.dumps(self.data))
+        data["appointments"].extend([
+            {"id": 203, "date": "2026-12-27", "time": "14:00", "clientId": 1, "carId": 11,
+             "service": "Прошедшая работа", "status": "Запланирована"},
+            {"id": 204, "date": "2026-12-27", "time": "16:00", "clientId": 1, "carId": 11,
+             "service": "Будущая работа", "status": "Запланирована"},
+        ])
+        now = datetime(2026, 12, 27, 15, 0, tzinfo=ZoneInfo("Europe/Moscow"))
+        result = build_public_schedule(data, date(2026, 12, 27), now)
+        self.assertNotIn("Прошедшая работа", str(result))
+        self.assertIn("Будущая работа", str(result))
 
     def test_excludes_records_before_today(self):
         result = build_public_schedule(self.data, date(2026, 12, 29))
