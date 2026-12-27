@@ -203,7 +203,7 @@ export default function Home() {
   const [telegramState, setTelegramState] = useState<TelegramState>({});
   const [sendingReminderId, setSendingReminderId] = useState<number | null>(null);
   const [telegramActionMessage, setTelegramActionMessage] = useState("");
-  const [staffShare, setStaffShare] = useState<StaffShareConfig>({ enabled: false, token: "", previousTokens: [] });
+  const [staffShare, setStaffShare] = useState<StaffShareConfig>({ enabled: false, token: "" });
   const [staffShareLoading, setStaffShareLoading] = useState(false);
   const [staffShareBusy, setStaffShareBusy] = useState(false);
   const [staffShareMessage, setStaffShareMessage] = useState("");
@@ -278,7 +278,7 @@ export default function Home() {
     let active = true;
     const cfg = loadConfig();
     if (!cfg) {
-      setStaffShare({ enabled: false, token: "", previousTokens: [] });
+      setStaffShare({ enabled: false, token: "" });
       setStaffShareMessage("Сначала подключите приватную базу GitHub.");
       return;
     }
@@ -297,7 +297,7 @@ export default function Home() {
     setStaffShareMessage("");
     try {
       const current = await fetchStaffShareConfig(cfg);
-      let token = current.token;
+      let token = "";
       if (action !== "disable") {
         const bytes = new Uint8Array(32);
         window.crypto.getRandomValues(bytes);
