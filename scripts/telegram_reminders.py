@@ -233,7 +233,6 @@ def process_manual_requests(data: dict, state: dict) -> int:
     remaining = []
     delivered = 0
     settings = data.get("studioSettings") or {}
-    template = select_message_template(settings, state)
     for request in queue:
         if not isinstance(request, dict):
             continue
@@ -259,7 +258,7 @@ def process_manual_requests(data: dict, state: dict) -> int:
             deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": "Связанная работа отменена."}
             continue
         try:
-            send_text(connection["chat_id"], render_message(template, client, appointment, work))
+            send_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work))
         except (urllib.error.URLError, RuntimeError) as error:
             deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": str(error)[:300]}
             remaining.append(request)
@@ -278,7 +277,6 @@ def send_due_reminders(data: dict, state: dict) -> int:
     if not settings.get("telegramEnabled"):
         print("Telegram reminders are disabled in app settings.")
         return 0
-    template = select_message_template(settings, state)
     connections = state.get("connections", {})
     sent = set(state.get("sent", []))
     deliveries = state.setdefault("deliveries", {})
@@ -314,7 +312,7 @@ def send_due_reminders(data: dict, state: dict) -> int:
             continue
         try:
             # Appointment details are sufficient for a reminder when its work link is missing.
-            send_text(connection["chat_id"], render_message(template, client, appointment, work))
+            send_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work))
         except (urllib.error.URLError, RuntimeError) as error:
             print(f"Could not send reminder for appointment {appointment.get('id')}: {error}", file=sys.stderr)
             deliveries[dedupe_key] = {"status": "failed", "attempted_at": now.isoformat(), "error": str(error)[:300]}
