@@ -76,6 +76,28 @@ class ReminderTests(unittest.TestCase):
         send.assert_called_once()
         self.assertEqual(send.call_args.args[0], 12345)
 
+    def test_reminder_includes_category_and_subcategory_for_each_work_service(self):
+        data, state = self.make_data()
+        work = data["clients"][0]["cars"][0]["works"][0]
+        work["services"] = [
+            {"category": "Оклейка броне плёнкой", "name": "Фары", "price": 3000},
+            {"category": "Электро", "name": "Уст. Магнитолы", "price": 5000},
+        ]
+        delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
+        self.assertEqual(delivered, 1)
+        message = send.call_args.args[1]
+        self.assertIn("Оклейка броне плёнкой — Фары — 3 000 ₽", message)
+        self.assertIn("Электро — Уст. Магнитолы — 5 000 ₽", message)
+
+    def test_fallback_reminder_includes_appointment_category_and_subcategory(self):
+        data, state = self.make_data()
+        data["clients"][0]["cars"][0]["works"] = []
+        data["appointments"][0]["category"] = "Оклейка броне плёнкой"
+        data["appointments"][0]["service"] = "Фары"
+        delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
+        self.assertEqual(delivered, 1)
+        self.assertIn("Оклейка броне плёнкой — Фары", send.call_args.args[1])
+
     def test_missing_telegram_connection_keeps_manual_request_and_marks_failure(self):
         data, state = self.make_data()
         state["connections"] = {}

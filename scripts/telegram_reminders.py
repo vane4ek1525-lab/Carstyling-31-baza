@@ -136,12 +136,14 @@ def render_message(template: str, client: dict, appointment: dict, work: dict | 
     total = 0.0
     for service in (work or {}).get("services") or []:
         name = str(service.get("name") or "Услуга")
+        category = str(service.get("category") or "").strip()
+        display_name = f"{category} — {name}" if category else name
         try:
             price = float(service.get("price") or 0)
         except (TypeError, ValueError):
             price = 0.0
         total += price
-        lines.append(f"• {name} — {price:,.0f} ₽".replace(",", " "))
+        lines.append(f"• {display_name} — {price:,.0f} ₽".replace(",", " "))
     total_text = f"{total:,.0f} ₽".replace(",", " ")
     if not lines:
         service_name = appointment.get("service")
@@ -151,7 +153,9 @@ def render_message(template: str, client: dict, appointment: dict, work: dict | 
                 total = float(raw_price or 0)
             except (TypeError, ValueError):
                 total = 0.0
-            lines = [f"• {service_name or 'Услуга'} — {total:,.0f} ₽".replace(",", " ")]
+            category = str(appointment.get("category") or "").strip()
+            display_name = f"{category} — {service_name or 'Услуга'}" if category else (service_name or "Услуга")
+            lines = [f"• {display_name} — {total:,.0f} ₽".replace(",", " ")]
             total_text = f"{total:,.0f} ₽".replace(",", " ")
         else:
             lines = ["• Детали услуги уточняются"]
