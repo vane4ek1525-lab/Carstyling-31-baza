@@ -71,8 +71,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-staff-schedule.txt
       - name: Install staff schedule encryption dependency
-        run: python -m pip install cryptography
+        run: python -m pip install -r requirements-staff-schedule.txt
       - name: Prepare sanitized staff schedule
         env:
           CARSTYLING_DATA_REPOSITORY: ${{ secrets.CARSTYLING_DATA_REPOSITORY }}

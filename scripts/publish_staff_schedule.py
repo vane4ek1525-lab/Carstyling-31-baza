@@ -206,12 +206,24 @@ def fetch_published_envelope() -> dict | None:
     request = urllib.request.Request(url, headers={"Cache-Control": "no-cache", "Pragma": "no-cache"})
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
-            value = json.loads(response.read().decode("utf-8"))
-        return value if isinstance(value, dict) else None
+            raw = response.read().decode("utf-8")
+        try:
+            value = json.loads(raw)
+        except json.JSONDecodeError:
+            return {"invalid": True}
+        return value if isinstance(value, dict) else {"invalid": True}
     except urllib.error.HTTPError as error:
         if error.code == 404:
             return None
         raise
+
+
+def current_settings() -> tuple[dict, dict]:
+    data = read_private_json("data.json")
+    if not data:
+        raise RuntimeError("Private data.json is empty or unavailable.")
+    share = read_private_json("staff-share.json")
+    return data, share
 
 
 def check_changed() -> bool:
