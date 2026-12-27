@@ -6,7 +6,7 @@ import LANCER_REFERENCE from "../lancer9-reference.jpeg.png";
 
 const LOGO = import.meta.env.BASE_URL + "brand/logo.png";
 import { Search, Plus, CarFront, Users, ClipboardList, Settings, MoreHorizontal, Phone, CalendarDays, ChevronRight, X, Trash2, Sparkles, LayoutDashboard, Pencil, CalendarRange, TrendingUp, BarChart3, Send } from "lucide-react";
-import { loadConfig, fetchTelegramState, queueTelegramReminder, type TelegramState } from "@/lib/github";
+import { loadConfig, fetchTelegramState, queueTelegramReminder, fetchStaffShareConfig, saveStaffShareConfig, type TelegramState, type StaffShareConfig } from "@/lib/github";
 
 type WorkStatus = "Запланировано" | "В работе" | "Выполнено" | "Отменено";
 type ServiceCategory = { name: string; items: string[] };
@@ -202,6 +202,10 @@ export default function Home() {
   const [telegramState, setTelegramState] = useState<TelegramState>({});
   const [sendingReminderId, setSendingReminderId] = useState<number | null>(null);
   const [telegramActionMessage, setTelegramActionMessage] = useState("");
+  const [staffShare, setStaffShare] = useState<StaffShareConfig>({ enabled: false, token: "", previousTokens: [] });
+  const [staffShareLoading, setStaffShareLoading] = useState(false);
+  const [staffShareBusy, setStaffShareBusy] = useState(false);
+  const [staffShareMessage, setStaffShareMessage] = useState("");
   const activeServiceCategories = studioSettings.serviceCategories || serviceCategories;
   const online = useOnline();
   const authQuery = trpc.auth.me.useQuery(undefined);
@@ -268,6 +272,59 @@ export default function Home() {
     const timer = window.setInterval(refresh, 30000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
+  useEffect(() => {
+    if (activeNav !== "settings") return;
+    let active = true;
+    const cfg = loadConfig();
+    if (!cfg) {
+      setStaffShare({ enabled: false, token: "", previousTokens: [] });
+      setStaffShareMessage("Сначала подключите приватную базу GitHub.");
+      return;
+    }
+    setStaffShareLoading(true);
+    fetchStaffShareConfig(cfg)
+      .then(value => { if (active) { setStaffShare(value); setStaffShareMessage(""); } })
+      .catch(error => { if (active) setStaffShareMessage(error instanceof Error ? error.message : "Не удалось загрузить настройки ссылки."); })
+      .finally(() => { if (active) setStaffShareLoading(false); });
+    return () => { active = false; };
+  }, [activeNav]);
+  const changeStaffShare = async (action: "create" | "rotate" | "disable") => {
+    if (staffShareBusy) return;
+    const cfg = loadConfig();
+    if (!cfg) { setStaffShareMessage("Сначала подключите приватную базу GitHub."); return; }
+    setStaffShareBusy(true);
+    setStaffShareMessage("");
+    try {
+      const current = await fetchStaffShareConfig(cfg);
+      let token = current.token;
+      if (action !== "disable") {
+        const bytes = new Uint8Array(32);
+        window.crypto.getRandomValues(bytes);
+        token = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+      }
+      const saved = await saveStaffShareConfig(cfg, { ...current, enabled: action !== "disable", token });
+      setStaffShare(saved);
+      setStaffShareMessage(action === "disable"
+        ? "Ссылка отключена. Публичная страница будет закрыта после обновления публикации."
+        : "Ссылка создана. Публикация расписания обычно занимает до 5 минут.");
+    } catch (error) {
+      setStaffShareMessage(error instanceof Error ? error.message : "Не удалось изменить ссылку сотрудника.");
+    } finally {
+      setStaffShareBusy(false);
+    }
+  };
+  const staffShareUrl = staffShare.enabled && staffShare.token
+    ? new URL("staff/?key=" + staffShare.token, window.location.href).toString()
+    : "";
+  const copyStaffShareUrl = async () => {
+    if (!staffShareUrl) return;
+    try {
+      await navigator.clipboard.writeText(staffShareUrl);
+      setStaffShareMessage("Ссылка скопирована. Отправьте её сотруднику.");
+    } catch {
+      setStaffShareMessage("Не удалось скопировать автоматически. Выделите ссылку в поле и скопируйте вручную.");
+    }
+  };
   const uiSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const updateUiSettings = (next: UiSettings) => {
     const changedAt = new Date().toISOString();
@@ -562,7 +619,7 @@ export default function Home() {
       {activeNav === "cars" && <section className="panel full-panel"><div className="panel-head"><div><h2>Автомобили клиентов</h2><p>Нажмите на автомобиль, чтобы открыть клиента и историю работ</p></div></div><div className="cars-grid">{clients.flatMap(client => client.cars.map(car => carCard(client, car)))}{!clients.some(c => c.cars.length) && <div className="empty-history"><CarFront size={28} /><strong>Автомобилей пока нет</strong></div>}</div></section>}
       {activeNav === "history" && <section className="panel full-panel"><div className="panel-head"><div><h2>История работ</h2><p>Все работы с возможностью изменить рабочий статус</p></div><select className="history-filter" value={workFilter} onChange={e => setWorkFilter(e.target.value as "Все" | WorkStatus)}><option>Все</option>{statuses.map(status => <option key={status}>{status}</option>)}</select></div><div className="history-table">{visibleWorks.map(({ client, car, work }) => <div className="history-row" key={work.id} onClick={() => openClientDetail(client, car.id)}><div><strong>{client.name}</strong><span>{car.brand} {car.model} · {car.plate}</span></div><div className="history-services">{work.services.slice(0, 2).map(s => s.name).join(", ")}</div><div><select className="history-status-select" value={work.status || "Выполнено"} onClick={e => e.stopPropagation()} onChange={e => updateAnyWorkStatus(work.id, e.target.value as WorkStatus)}>{statuses.map(status => <option key={status}>{status}</option>)}</select></div><strong>{work.status === "Отменено" ? "Не учитывается" : money(workTotal(work))}</strong></div>)}{!visibleWorks.length && <div className="empty-history"><ClipboardList size={28} /><strong>Работ с таким статусом нет</strong></div>}</div></section>}
       {activeNav === "calendar" && <CalendarView month={calendarMonth} setMonth={setCalendarMonth} appointments={appointments.filter(a => a.status === "Запланирована")} clients={clients} onAdd={openAppointment} onDayClick={setCalendarDateDetails} onStatusChange={updateAppointmentStatus} />}
-      {activeNav === "settings" && <section className="panel settings-page"><div className="panel-head"><div><h2>Настройки кабинета</h2><p>Данные студии и рабочие параметры</p></div></div><form onSubmit={e => { e.preventDefault(); saveStudioSettings(studioSettings, true); secureStorage.setItem("carstyling31-neon-color", neonColor); }}><div className="ui-customizer-subhead">Telegram-напоминания</div><label>Имя Telegram-бота<input value={studioSettings.telegramBotUsername} onChange={e => saveStudioSettings({ ...studioSettings, telegramBotUsername: e.target.value.replace(/^@/, "").trim() })} placeholder="Например, CarStyling31Bot" /></label><label className="settings-check"><input type="checkbox" checked={studioSettings.telegramEnabled} onChange={e => saveStudioSettings({ ...studioSettings, telegramEnabled: e.target.checked }, true)} /> Включить напоминания за 24 часа</label><label>Шаблон сообщения клиенту<textarea rows={5} value={studioSettings.telegramMessageTemplate} onChange={e => saveStudioSettings({ ...studioSettings, telegramMessageTemplate: e.target.value })} /></label><p className="settings-help">Переменные: {`{name}`} — имя, {`{date}`} — дата, {`{time}`} — время, {`{services}`} — услуги с ценами, {`{total}`} — итог. Токен бота хранится отдельно в секретах GitHub.</p><label>Телефон студии<input name="phone" value={studioSettings.phone} onChange={e => saveStudioSettings({ ...studioSettings, phone: e.target.value })} /></label><label>Город<input name="city" value={studioSettings.city} onChange={e => saveStudioSettings({ ...studioSettings, city: e.target.value })} /></label><div className="neon-settings-card"><div><strong>Цвет неоновой подсветки</strong><span>Меню, активные карточки и акценты интерфейса</span></div><div className="neon-color-control"><input aria-label="Выбрать цвет неоновой подсветки" type="color" value={neonColor} onChange={e => { const color = e.target.value; setNeonColor(color); secureStorage.setItem("carstyling31-neon-color", color); saveStudioSettings(studioSettings, false, color); }} /><code>{neonColor.toUpperCase()}</code></div></div><div className="service-rates-settings">
+      {activeNav === "settings" && <section className="panel settings-page"><div className="panel-head"><div><h2>Настройки кабинета</h2><p>Данные студии и рабочие параметры</p></div></div><form onSubmit={e => { e.preventDefault(); saveStudioSettings(studioSettings, true); secureStorage.setItem("carstyling31-neon-color", neonColor); }}><div className="settings-share-card"><div className="ui-customizer-subhead">Общая ссылка для сотрудника</div><p className="settings-help">Одна ссылка на все предстоящие работы. Без входа и пароля. Показываются только дата, время, имя клиента, автомобиль, услуги и статус — без цен, телефонов, долгов и заметок.</p>{staffShareLoading ? <p className="settings-help">Загружаем настройки ссылки…</p> : staffShare.enabled && staffShareUrl ? <><label>Ссылка на расписание<input readOnly value={staffShareUrl} onFocus={event => event.currentTarget.select()} /></label><div className="settings-share-actions"><button className="outline-btn" type="button" disabled={staffShareBusy} onClick={() => void copyStaffShareUrl()}>Скопировать ссылку</button><button className="outline-btn" type="button" disabled={staffShareBusy} onClick={() => void changeStaffShare("rotate")}>Создать новую ссылку</button><button className="outline-btn danger-icon" type="button" disabled={staffShareBusy} onClick={() => { if (window.confirm("Отключить общую ссылку? Сотрудник больше не сможет открыть расписание после обновления публикации.")) void changeStaffShare("disable"); }}>Отключить</button></div></> : <button className="outline-btn" type="button" disabled={staffShareBusy} onClick={() => void changeStaffShare("create")}>{staffShareBusy ? "Создаём…" : "Создать ссылку для сотрудника"}</button>}{staffShareMessage && <p className="settings-help" role="status">{staffShareMessage}</p>}</div><div className="ui-customizer-subhead">Telegram-напоминания</div><label>Имя Telegram-бота<input value={studioSettings.telegramBotUsername} onChange={e => saveStudioSettings({ ...studioSettings, telegramBotUsername: e.target.value.replace(/^@/, "").trim() })} placeholder="Например, CarStyling31Bot" /></label><label className="settings-check"><input type="checkbox" checked={studioSettings.telegramEnabled} onChange={e => saveStudioSettings({ ...studioSettings, telegramEnabled: e.target.checked }, true)} /> Включить напоминания за 24 часа</label><label>Шаблон сообщения клиенту<textarea rows={5} value={studioSettings.telegramMessageTemplate} onChange={e => saveStudioSettings({ ...studioSettings, telegramMessageTemplate: e.target.value })} /></label><p className="settings-help">Переменные: {`{name}`} — имя, {`{date}`} — дата, {`{time}`} — время, {`{services}`} — услуги с ценами, {`{total}`} — итог. Токен бота хранится отдельно в секретах GitHub.</p><label>Телефон студии<input name="phone" value={studioSettings.phone} onChange={e => saveStudioSettings({ ...studioSettings, phone: e.target.value })} /></label><label>Город<input name="city" value={studioSettings.city} onChange={e => saveStudioSettings({ ...studioSettings, city: e.target.value })} /></label><div className="neon-settings-card"><div><strong>Цвет неоновой подсветки</strong><span>Меню, активные карточки и акценты интерфейса</span></div><div className="neon-color-control"><input aria-label="Выбрать цвет неоновой подсветки" type="color" value={neonColor} onChange={e => { const color = e.target.value; setNeonColor(color); secureStorage.setItem("carstyling31-neon-color", color); saveStudioSettings(studioSettings, false, color); }} /><code>{neonColor.toUpperCase()}</code></div></div><div className="service-rates-settings">
   <div className="ui-customizer-subhead">Тарифы расхода материалов</div>
   <div className="service-rate-grid">
     <label>Плёнка — цена за 1 м²<input type="number" min="0" step="0.01" value={studioSettings.filmRate} onChange={e => saveStudioSettings({ ...studioSettings, filmRate: Math.max(0, Number(e.target.value) || 0) })} /></label>
