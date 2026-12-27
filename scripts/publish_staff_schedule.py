@@ -246,7 +246,7 @@ def check_changed() -> bool:
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as file:
-            file.write(f"changed={'true' if changed else 'false'}\\n")
+            file.write(f"changed={'true' if changed else 'false'}\n")
     print(f"Staff schedule publication required: {changed}")
     return changed
 
