@@ -229,7 +229,6 @@ export async function checkRepo(cfg: GhConfig) {
 export type StaffShareConfig = {
   enabled: boolean;
   token: string;
-  previousTokens: string[];
   updatedAt?: string;
 };
 
@@ -251,7 +250,6 @@ async function readStaffShareFile(cfg: GhConfig): Promise<{ value: StaffShareCon
     value: {
       enabled: parsed.enabled === true,
       token: typeof parsed.token === "string" && /^[a-f0-9]{64}$/.test(parsed.token) ? parsed.token : "",
-      previousTokens: Array.isArray(parsed.previousTokens) ? parsed.previousTokens.filter((token): token is string => typeof token === "string" && /^[a-f0-9]{64}$/.test(token)) : [],
       updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : undefined,
     },
     sha: file.sha,
@@ -260,7 +258,7 @@ async function readStaffShareFile(cfg: GhConfig): Promise<{ value: StaffShareCon
 
 export async function fetchStaffShareConfig(cfg: GhConfig): Promise<StaffShareConfig> {
   const result = await readStaffShareFile(cfg);
-  return result.value || { enabled: false, token: "", previousTokens: [] };
+  return result.value || { enabled: false, token: "" };
 }
 
 export async function saveStaffShareConfig(cfg: GhConfig, next: StaffShareConfig): Promise<StaffShareConfig> {
@@ -269,16 +267,9 @@ export async function saveStaffShareConfig(cfg: GhConfig, next: StaffShareConfig
   }
   for (let attempt = 0; attempt < 5; attempt++) {
     const current = await readStaffShareFile(cfg);
-    const previous = new Set<string>([
-      ...(current.value?.previousTokens || []),
-      ...(next.previousTokens || []),
-    ]);
-    if (current.value?.token && current.value.token !== next.token) previous.add(current.value.token);
-    if (!next.enabled && next.token) previous.add(next.token);
     const value: StaffShareConfig = {
       enabled: next.enabled === true,
-      token: next.token,
-      previousTokens: [...previous].filter(token => /^[a-f0-9]{64}$/.test(token)).slice(-20),
+      token: next.enabled ? next.token : "",
       updatedAt: new Date().toISOString(),
     };
     const content = b64encode(JSON.stringify(value));
