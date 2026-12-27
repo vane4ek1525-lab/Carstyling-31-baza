@@ -59,11 +59,23 @@
     busy = true;
     refresh.disabled = true;
     try {
-      const url = new URL("../staff-feed/" + token + ".json", window.location.href);
+      const url = new URL("../staff-feed/data.enc.json", window.location.href);
       url.searchParams.set("v", String(Date.now()));
       const response = await fetch(url.toString(), { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
       if (!response.ok) throw new Error("Ссылка недействительна или отключена.");
-      const data = await response.json();
+      const envelope = await response.json();
+      if (envelope.algorithm !== "AES-256-GCM") throw new Error("Неверный формат расписания.");
+      const keyBytes = new Uint8Array(token.match(/.{2}/g).map(pair => parseInt(pair, 16)));
+      const key = await window.crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["decrypt"]);
+      const iv = Uint8Array.from(atob(envelope.iv), character => character.charCodeAt(0));
+      const ciphertext = Uint8Array.from(atob(envelope.data), character => character.charCodeAt(0));
+      let plaintext;
+      try {
+        plaintext = await window.crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+      } catch {
+        throw new Error("Ссылка недействительна или отключена.");
+      }
+      const data = JSON.parse(new TextDecoder().decode(plaintext));
       render(data);
     } catch (error) {
       list.replaceChildren(node("div", "error", error instanceof Error ? error.message : "Не удалось загрузить расписание."));
