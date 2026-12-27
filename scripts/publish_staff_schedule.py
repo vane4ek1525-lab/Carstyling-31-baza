@@ -78,8 +78,9 @@ def service_list(raw_services: object) -> list[dict]:
     return result
 
 
-def build_public_schedule(data: dict, today: date | None = None) -> dict:
-    today = today or datetime.now(MOSCOW).date()
+def build_public_schedule(data: dict, today: date | None = None, now: datetime | None = None) -> dict:
+    now = now or datetime.now(MOSCOW)
+    today = today or now.date()
     clients = [client for client in data.get("clients", []) if isinstance(client, dict)]
     clients_by_id = {str(client.get("id")): client for client in clients}
     appointments = [item for item in data.get("appointments", []) if isinstance(item, dict)]
