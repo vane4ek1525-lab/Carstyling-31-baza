@@ -67,6 +67,17 @@ jobs:
         continue-on-error: true
       - name: TypeScript check
         run: npm run check
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install staff schedule encryption dependency
+        run: python -m pip install cryptography
+      - name: Prepare sanitized staff schedule
+        env:
+          CARSTYLING_DATA_REPOSITORY: ${{ secrets.CARSTYLING_DATA_REPOSITORY }}
+          CARSTYLING_DATA_TOKEN: ${{ secrets.CARSTYLING_DATA_TOKEN }}
+        run: python scripts/publish_staff_schedule.py --prepare
       - name: Build web app
         run: npm run build
       - name: Configure GitHub Pages
@@ -80,6 +91,9 @@ jobs:
 
   deploy-web:
     name: Publish browser version
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
     needs: build-web
     runs-on: ubuntu-latest
     permissions:

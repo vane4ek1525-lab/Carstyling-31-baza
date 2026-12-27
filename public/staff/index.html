@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self';">
+  <meta name="theme-color" content="#0b0f14">
+  <title>Ближайшие записи — CARSTYLING 31</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,Arial,sans-serif;background:#0b0f14;color:#edf4f7}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#17242c 0,#0b0f14 55%);padding:24px 14px 48px}
+    .wrap{width:min(900px,100%);margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:8px 0 22px}
+    .brand{font-size:12px;letter-spacing:.16em;color:#69f4ed;font-weight:800}
+    h1{font-size:clamp(23px,5vw,34px);margin:8px 0 4px;letter-spacing:-.03em}
+    .subtitle,.updated{color:#93a4ad;font-size:13px}
+    .tools{display:flex;align-items:center;gap:10px}
+    button{border:1px solid #2b444d;background:#14232a;color:#dffbfa;border-radius:9px;padding:10px 13px;font-weight:700;cursor:pointer}
+    button:disabled{opacity:.5;cursor:wait}
+    #list{display:grid;gap:11px}
+    .record{display:grid;grid-template-columns:112px minmax(0,1fr);gap:16px;padding:16px;border:1px solid #263941;border-radius:13px;background:rgba(18,29,35,.92);box-shadow:0 10px 30px rgba(0,0,0,.12)}
+    .when{border-right:1px solid #2b3d44;padding-right:14px;display:flex;flex-direction:column;justify-content:center;gap:5px}
+    .date{font-size:16px;font-weight:800;color:#69f4ed}
+    .time{font-size:23px;font-weight:800}
+    .client{font-size:16px;font-weight:800}
+    .car{font-size:13px;color:#a8b8bf;margin-top:3px}
+    .services{display:grid;gap:6px;margin:12px 0}
+    .service{font-size:14px;line-height:1.45}
+    .service-category{color:#69f4ed;font-weight:700}
+    .status{display:inline-flex;width:max-content;border-radius:20px;padding:4px 9px;background:#1c3535;color:#8ef0c2;font-size:11px;font-weight:700}
+    .empty,.error,.loading{padding:24px;border:1px solid #263941;border-radius:13px;background:#121d23;color:#a8b8bf;text-align:center}
+    .error{color:#ffb1b1}
+    footer{margin-top:20px;color:#64757d;font-size:11px;text-align:center}
+    @media(max-width:560px){body{padding:16px 10px 32px}.record{grid-template-columns:82px minmax(0,1fr);gap:11px;padding:12px}.when{padding-right:9px}.date{font-size:13px}.time{font-size:20px}.client{font-size:14px}.service{font-size:13px}header{align-items:flex-start}.tools{flex-direction:column;align-items:flex-end}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div>
+        <div class="brand">CARSTYLING 31</div>
+        <h1>Ближайшие записи</h1>
+        <div class="subtitle">Расписание предстоящих работ</div>
+      </div>
+      <div class="tools"><button id="refresh" type="button">Обновить</button></div>
+    </header>
+    <div id="updated" class="updated"></div>
+    <section id="list" aria-live="polite"><div class="loading">Загружаем расписание…</div></section>
+    <footer>Служебная ссылка. Не пересылайте её посторонним.</footer>
+  </main>
+  <script src="./staff.js" defer></script>
+</body>
+</html>

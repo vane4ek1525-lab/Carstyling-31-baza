@@ -817,3 +817,27 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
     padding: 4px 0 !important;
   }
 }
+
+
+/* Shared read-only schedule link controls */
+.settings-share-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 18px;
+  padding: 14px;
+  border: 1px solid var(--border, rgba(255,255,255,.12));
+  border-radius: 12px;
+  background: rgba(255,255,255,.025);
+}
+.settings-share-card .ui-customizer-subhead { margin: 0; }
+.settings-share-card .settings-help { margin: 0; }
+.settings-share-card label { margin: 0 !important; }
+.settings-share-card label input[readonly] { user-select: all; }
+.settings-share-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings-share-actions button { min-height: 34px; }
+@media (max-width: 760px) {
+  .settings-share-card { padding: 11px; }
+  .settings-share-actions { display: grid; grid-template-columns: 1fr; }
+  .settings-share-actions button { width: 100%; justify-content: center; }
+}

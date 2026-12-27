@@ -20,6 +20,8 @@ concurrency:
 
 jobs:
   send-reminders:
+    outputs:
+      staff_share_changed: ${{ steps.staff-share.outputs.changed }}
     name: Check appointments and send Telegram reminders
     runs-on: ubuntu-latest
     steps:
@@ -31,8 +33,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install staff schedule encryption dependency
+        run: python -m pip install cryptography
+
       - name: Validate Python syntax
-        run: python -m py_compile scripts/telegram_reminders.py
+        run: python -m py_compile scripts/telegram_reminders.py scripts/publish_staff_schedule.py
       - name: Test manual reminder queue
         run: python -m unittest discover -s scripts -p 'test_*.py'
 
@@ -43,3 +48,60 @@ jobs:
           CARSTYLING_DATA_REPOSITORY: ${{ secrets.CARSTYLING_DATA_REPOSITORY }}
           CARSTYLING_DATA_TOKEN: ${{ secrets.CARSTYLING_DATA_TOKEN }}
         run: python scripts/telegram_reminders.py
+
+      - name: Check whether staff schedule publication is needed
+        id: staff-share
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          CARSTYLING_DATA_REPOSITORY: ${{ secrets.CARSTYLING_DATA_REPOSITORY }}
+          CARSTYLING_DATA_TOKEN: ${{ secrets.CARSTYLING_DATA_TOKEN }}
+        run: python scripts/publish_staff_schedule.py --check
+
+  publish-staff-page:
+    name: Publish changed staff schedule
+    needs: send-reminders
+    if: needs.send-reminders.outputs.staff_share_changed == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout source repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install staff schedule encryption dependency
+        run: python -m pip install cryptography
+      - name: Prepare sanitized staff schedule
+        env:
+          CARSTYLING_DATA_REPOSITORY: ${{ secrets.CARSTYLING_DATA_REPOSITORY }}
+          CARSTYLING_DATA_TOKEN: ${{ secrets.CARSTYLING_DATA_TOKEN }}
+        run: python scripts/publish_staff_schedule.py --prepare
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm ci
+      - name: Build browser version
+        run: npm run build
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - name: Deploy updated Pages site
+        id: deployment
+        uses: actions/deploy-pages@v4

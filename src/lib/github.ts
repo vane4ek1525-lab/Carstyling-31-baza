@@ -226,6 +226,69 @@ export async function checkRepo(cfg: GhConfig) {
 }
 
 
+export type StaffShareConfig = {
+  enabled: boolean;
+  token: string;
+  updatedAt?: string;
+};
+
+async function readStaffShareFile(cfg: GhConfig): Promise<{ value: StaffShareConfig | null; sha: string | null }> {
+  const res = await call(cfg, `/repos/${cfg.repo}/contents/staff-share.json`);
+  if (res.status === 404) return { value: null, sha: null };
+  if (!res.ok) return fail(res);
+  const file = await res.json();
+  let content: string;
+  if (typeof file.content === "string" && file.content && file.encoding === "base64") {
+    content = b64decode(file.content);
+  } else {
+    const blob = await call(cfg, `/repos/${cfg.repo}/git/blobs/${file.sha}`);
+    if (!blob.ok) return fail(blob);
+    content = b64decode((await blob.json()).content);
+  }
+  const parsed = JSON.parse(content) as Partial<StaffShareConfig>;
+  return {
+    value: {
+      enabled: parsed.enabled === true,
+      token: typeof parsed.token === "string" && /^[a-f0-9]{64}$/.test(parsed.token) ? parsed.token : "",
+      updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : undefined,
+    },
+    sha: file.sha,
+  };
+}
+
+export async function fetchStaffShareConfig(cfg: GhConfig): Promise<StaffShareConfig> {
+  const result = await readStaffShareFile(cfg);
+  return result.value || { enabled: false, token: "" };
+}
+
+export async function saveStaffShareConfig(cfg: GhConfig, next: StaffShareConfig): Promise<StaffShareConfig> {
+  if (next.enabled && !/^[a-f0-9]{64}$/.test(next.token)) {
+    throw new GhError("Не удалось создать защищённый ключ ссылки.", 400);
+  }
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const current = await readStaffShareFile(cfg);
+    const value: StaffShareConfig = {
+      enabled: next.enabled === true,
+      token: next.enabled ? next.token : "",
+      updatedAt: new Date().toISOString(),
+    };
+    const content = b64encode(JSON.stringify(value));
+    const res = await call(cfg, `/repos/${cfg.repo}/contents/staff-share.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: "Обновить ссылку расписания для сотрудника",
+        content,
+        ...(current.sha ? { sha: current.sha } : {}),
+      }),
+    });
+    if (res.ok) return value;
+    if (res.status === 409 || res.status === 422) continue;
+    await fail(res);
+  }
+  throw new GhError("Не удалось сохранить настройки ссылки сотрудника. Повторите попытку.", 409);
+}
+
 export type TelegramDeliveryRecord = {
   status: "sent" | "failed" | "pending";
   sent_at?: string;
