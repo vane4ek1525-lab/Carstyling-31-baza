@@ -1,7 +1,7 @@
 import unittest
 from datetime import date
 
-from publish_staff_schedule import build_public_schedule
+from publish_staff_schedule import build_public_schedule, decrypt_public_payload, encrypt_public_payload
 
 
 class StaffScheduleTests(unittest.TestCase):
@@ -46,6 +46,17 @@ class StaffScheduleTests(unittest.TestCase):
         serialized = str(result)
         for forbidden in ("5000", "3000", "1000", "Скрытая заметка", "Не публиковать", "+79990000000", "А123БВ31", "debt", "phone", "plate", "note", "price", "cost"):
             self.assertNotIn(forbidden, serialized)
+
+    def test_encrypted_snapshot_contains_no_plaintext_and_requires_the_link_key(self):
+        token = "ab" * 32
+        payload = build_public_schedule(self.data, date(2026, 12, 27))
+        envelope = encrypt_public_payload(payload, token)
+        serialized = str(envelope)
+        self.assertNotIn("Иван", serialized)
+        self.assertNotIn("Mitsubishi", serialized)
+        self.assertEqual(decrypt_public_payload(envelope, token), payload)
+        with self.assertRaises(Exception):
+            decrypt_public_payload(envelope, "cd" * 32)
 
     def test_excludes_records_before_today(self):
         result = build_public_schedule(self.data, date(2026, 12, 29))
