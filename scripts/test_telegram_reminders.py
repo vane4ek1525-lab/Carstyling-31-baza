@@ -108,5 +108,28 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(state["deliveries"]["200:2026-12-12:12:00"]["status"], "failed")
 
 
+    def test_default_template_rotates_through_30_variants_without_immediate_repeat(self):
+        state = {}
+        settings = {"telegramMessageTemplate": reminders.DEFAULT_REMINDER_TEMPLATE}
+        selected = [reminders.select_message_template(settings, state) for _ in range(30)]
+        self.assertEqual(len(set(selected)), 30)
+        self.assertEqual(len(reminders.REMINDER_TEMPLATES), 30)
+
+    def test_custom_template_is_preserved(self):
+        custom = "Персональное сообщение для {name}: {date} {time}"
+        state = {}
+        selected = reminders.select_message_template({"telegramMessageTemplate": custom}, state)
+        self.assertEqual(selected, custom)
+        self.assertNotIn("lastReminderTemplateIndex", state)
+
+    def test_rotation_does_not_repeat_previous_index(self):
+        state = {"lastReminderTemplateIndex": 7}
+        with patch.object(reminders.random, "choice", side_effect=lambda values: values[0]):
+            selected = reminders.select_message_template({"telegramMessageTemplate": reminders.DEFAULT_REMINDER_TEMPLATE}, state)
+        self.assertNotEqual(state["lastReminderTemplateIndex"], 7)
+        self.assertIn("{name}", selected)
+        self.assertIn("{services}", selected)
+
+
 if __name__ == "__main__":
     unittest.main()
