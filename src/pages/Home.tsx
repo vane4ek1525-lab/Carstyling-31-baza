@@ -315,7 +315,7 @@ export default function Home() {
     }
   };
   const staffShareUrl = staffShare.enabled && staffShare.token
-    ? new URL("staff/?key=" + staffShare.token, STAFF_SHARE_BASE_URL).toString()
+    ? (() => { const url = new URL("staff/", STAFF_SHARE_BASE_URL); url.hash = "key=" + staffShare.token; return url.toString(); })()
     : "";
   const copyStaffShareUrl = async () => {
     if (!staffShareUrl) return;
