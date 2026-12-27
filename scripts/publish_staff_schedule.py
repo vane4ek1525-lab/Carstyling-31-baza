@@ -88,11 +88,20 @@ def build_public_schedule(data: dict, today: date | None = None) -> dict:
     represented_slots: set[tuple[str, str, str, str]] = set()
     cancelled_work_ids: set[str] = set()
 
-    def valid_future(value: object) -> bool:
+    def valid_future(value: object, time_value: object = None) -> bool:
         try:
-            return date.fromisoformat(str(value)) >= today
+            day = date.fromisoformat(str(value))
         except (TypeError, ValueError):
             return False
+        if day < today:
+            return False
+        if day > today or not time_value:
+            return True
+        try:
+            parsed_time = datetime.strptime(str(time_value), "%H:%M").time()
+        except ValueError:
+            return True
+        return datetime.combine(day, parsed_time, tzinfo=MOSCOW) >= now
 
     def append_record(client: dict, car: dict | None, day: str, time: object, services: list[dict], status: str) -> None:
         if not services:
@@ -113,7 +122,7 @@ def build_public_schedule(data: dict, today: date | None = None) -> dict:
             if work_id is not None:
                 cancelled_work_ids.add(str(work_id))
             continue
-        if status not in ("Запланирована", "Подтверждена") or not valid_future(appointment.get("date")):
+        if status not in ("Запланирована", "Подтверждена") or not valid_future(appointment.get("date"), appointment.get("time")):
             continue
         client = clients_by_id.get(str(appointment.get("clientId")))
         if not client:
@@ -144,7 +153,7 @@ def build_public_schedule(data: dict, today: date | None = None) -> dict:
                 work_id = str(work.get("id"))
                 status = str(work.get("status") or "")
                 day = str(work.get("date") or "")
-                if status not in ("Запланировано", "В работе") or not valid_future(day):
+                if status not in ("Запланировано", "В работе") or not valid_future(day, work.get("time")):
                     continue
                 if work_id in represented_work_ids or work_id in cancelled_work_ids:
                     continue
