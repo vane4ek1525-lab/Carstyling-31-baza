@@ -5,6 +5,7 @@ import { applyNeon } from "@/lib/color";
 import LANCER_REFERENCE from "../lancer9-reference.jpeg.png";
 
 const LOGO = import.meta.env.BASE_URL + "brand/logo.png";
+const STAFF_SHARE_BASE_URL = "https://vane4ek1525-lab.github.io/Carstyling-31-baza/";
 import { Search, Plus, CarFront, Users, ClipboardList, Settings, MoreHorizontal, Phone, CalendarDays, ChevronRight, X, Trash2, Sparkles, LayoutDashboard, Pencil, CalendarRange, TrendingUp, BarChart3, Send } from "lucide-react";
 import { loadConfig, fetchTelegramState, queueTelegramReminder, fetchStaffShareConfig, saveStaffShareConfig, type TelegramState, type StaffShareConfig } from "@/lib/github";
 
@@ -314,7 +315,7 @@ export default function Home() {
     }
   };
   const staffShareUrl = staffShare.enabled && staffShare.token
-    ? new URL("staff/?key=" + staffShare.token, window.location.href).toString()
+    ? new URL("staff/?key=" + staffShare.token, STAFF_SHARE_BASE_URL).toString()
     : "";
   const copyStaffShareUrl = async () => {
     if (!staffShareUrl) return;
