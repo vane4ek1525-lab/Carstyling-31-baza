@@ -47,7 +47,7 @@ export default function StudioManagement({ clients, appointments, settings, onSa
   const customerStats = clients.map(client=>{
     const jobs=client.cars.flatMap(car=>car.works).filter(completed);
     const total=jobs.reduce((s,w)=>s+revenueOf(w),0);
-    const last=jobs.map(w=>w.date).sort().at(-1)||"";
+    const last=jobs.map(w=>w.date).sort().slice(-1)[0]||"";
     return {client,jobs:jobs.length,total,last};
   }).sort((a,b)=>b.jobs-a.jobs || b.total-a.total);
   const repeatCount=customerStats.filter(x=>x.jobs>=2).length;
