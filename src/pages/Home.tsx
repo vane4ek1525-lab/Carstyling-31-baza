@@ -572,7 +572,12 @@ export default function Home() {
   const consumeProtectiveFilm = (workId: number, nextClients: Client[]): { clients: Client[]; settings: StudioSettings } | null => {
     const work = nextClients.flatMap(client => client.cars.flatMap(car => car.works)).find(item => item.id === workId);
     if (!work || work.filmStockConsumed) return { clients: nextClients, settings: studioSettings };
-    const area = Math.round(work.services.filter(service => service.category === "Оклейка броне плёнкой").reduce((sum, service) => sum + (Number(service.areaM2) || (Number(service.widthM)||0)*(Number(service.heightM)||0)), 0) * 10000) / 10000;
+    const filmServices = work.services.filter(service => service.category === "Оклейка броне плёнкой");
+    const area = Math.round(filmServices.reduce((sum, service) => sum + (Number(service.areaM2) || (Number(service.widthM)||0)*(Number(service.heightM)||0)), 0) * 10000) / 10000;
+    if (filmServices.length && area <= 0) {
+      window.alert("Нельзя завершить оклейку: не указаны размеры деталей. Откройте заказ, укажите ширину и высоту каждой детали в метрах и сохраните изменения.");
+      return null;
+    }
     if (area <= 0) return { clients: nextClients, settings: studioSettings };
     const film = (studioSettings.inventory || []).find(item => item.id === "protective-film-roll");
     if (!film || film.stock + 0.000001 < area) {
