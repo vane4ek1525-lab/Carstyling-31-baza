@@ -23,6 +23,14 @@ function periodRange(period: string) {
   if (period === "year") { start.setMonth(0,1); start.setHours(0,0,0,0); end.setMonth(11,31); end.setHours(23,59,59,999); }
   return { from: dateKey(start), to: dateKey(end) };
 }
+function previousPeriodRange(period: string) {
+  const now = new Date(); let start: Date; let end: Date;
+  if (period === "day") { start = new Date(now); start.setDate(now.getDate()-1); end = new Date(start); }
+  else if (period === "week") { start = new Date(now); start.setDate(now.getDate()-((now.getDay()+6)%7)-7); end = new Date(start); end.setDate(start.getDate()+6); }
+  else if (period === "month") { start = new Date(now.getFullYear(),now.getMonth()-1,1); end = new Date(now.getFullYear(),now.getMonth(),0); }
+  else { start = new Date(now.getFullYear()-1,0,1); end = new Date(now.getFullYear()-1,11,31); }
+  return {from:dateKey(start),to:dateKey(end)};
+}
 function formatDate(value: string) { return /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value+"T12:00:00").toLocaleDateString("ru-RU",{day:"2-digit",month:"short"}) : value; }
 
 export default function StudioManagement({ clients, appointments, settings, onSaveSettings, onUpdateWork }: {
@@ -40,6 +48,13 @@ export default function StudioManagement({ clients, appointments, settings, onSa
   const finished = all.filter(x=>completed(x.work));
   const range = periodRange(period);
   const selected = finished.filter(x=>x.work.date>=range.from && x.work.date<=range.to);
+  const previousRange = previousPeriodRange(period);
+  const previousSelected = finished.filter(x=>x.work.date>=previousRange.from && x.work.date<=previousRange.to);
+  const previousRevenue = previousSelected.reduce((sum,x)=>sum+revenueOf(x.work),0);
+  const previousExpenses = previousSelected.reduce((sum,x)=>sum+expensesOf(x.work),0);
+  const previousProfit = previousRevenue-previousExpenses;
+  const compare = (current:number, previous:number) => previous>0 ? (current-previous)/previous*100 : null;
+  const revenueChange=compare(revenue,previousRevenue), expensesChange=compare(expenses,previousExpenses), profitChange=compare(profit,previousProfit);
   const revenue = selected.reduce((s,x)=>s+revenueOf(x.work),0);
   const expenses = selected.reduce((s,x)=>s+expensesOf(x.work),0);
   const profit = revenue-expenses;
@@ -102,7 +117,7 @@ export default function StudioManagement({ clients, appointments, settings, onSa
       <div className="studio-client-list">{customerStats.slice(0,8).map(x=><div key={x.client.id}><strong>{x.client.name}</strong><span>{x.jobs} выполн. работ · последний визит: {x.last?formatDate(x.last):"—"}</span><b>{money(x.total)}</b></div>)}</div>
       <div className="studio-section-title"><Wallet size={17}/> Финансовая аналитика</div>
       <div className="studio-periods">{[["day","День"],["week","Неделя"],["month","Месяц"],["year","Год"]].map(([key,label])=><button key={key} className={period===key?"active":""} onClick={()=>setPeriod(key)}>{label}</button>)}</div>
-      <div className="studio-kpis finance"><div><span>Выручка</span><strong>{money(revenue)}</strong></div><div><span>Расходы</span><strong>{money(expenses)}</strong></div><div><span>Чистая прибыль</span><strong>{money(profit)}</strong></div><div><span>Средний чек</span><strong>{money(avg)}</strong></div></div>
+      <div className="studio-kpis finance"><div><span>Выручка</span><strong>{money(revenue)}</strong></div><div><span>Расходы</span><strong>{money(expenses)}</strong></div><div><span>Чистая прибыль</span><strong>{money(profit)}</strong></div><div><span>Средний чек</span><strong>{money(avg)}</strong></div></div><div className="studio-period-compare"><span>К предыдущему периоду:</span><b>Выручка {revenueChange===null?"нет базы":(revenueChange>=0?"+":"")+revenueChange.toFixed(0)+"%"}</b><b>Расходы {expensesChange===null?"нет базы":(expensesChange>=0?"+":"")+expensesChange.toFixed(0)+"%"}</b><b>Прибыль {profitChange===null?"нет базы":(profitChange>=0?"+":"")+profitChange.toFixed(0)+"%"}</b></div>
       <div className="studio-section-title"><BarChart3 size={17}/> Прибыльность услуг за период</div>
       <div className="studio-service-list">{ranking.map((x,i)=><div key={x.category+"::"+x.name}><span className="studio-rank">{i+1}</span><div><strong>{x.category} — {x.name}</strong><small>{x.count} оказаний{x.minutes? " · "+Math.round(x.minutes/60*10)/10+" ч · "+money((x.revenue-x.cost)/(x.minutes/60))+"/ч":""}</small></div><b>{money(x.revenue-x.cost)}</b></div>)}{!ranking.length&&<p className="settings-help">За выбранный период выполненных услуг нет.</p>}</div>
       <div className="settings-help">Время по услугам появится, когда для работ будет заполнена длительность. Прибыль считается по завершённым работам.</div>
