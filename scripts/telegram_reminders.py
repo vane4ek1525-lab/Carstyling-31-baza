@@ -87,7 +87,7 @@ def select_message_template(settings: dict, state: dict) -> str:
     selected = remaining.pop()
     state["remainingReminderTemplateIndices"] = remaining
     state["lastReminderTemplateIndex"] = selected
-    return REMINDER_TEMPLATES[selected]
+    # Built-in templates are stored with escaped line breaks; convert them to real newlines before sending.\n    return REMINDER_TEMPLATES[selected].replace("\\\\n", "\\n").replace("\\n", "\\n")
 
 
 def github_api(method: str, path: str, payload: dict | None = None) -> dict:
