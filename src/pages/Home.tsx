@@ -577,7 +577,7 @@ export default function Home() {
     const appointment = appointments.find(item => item.id === appointmentId);
     if (appointment?.workId) {
       const workStatus: WorkStatus = status === "Завершена" ? "Выполнено" : status === "Отменена" ? "Отменено" : status === "Подтверждена" ? "В работе" : "Запланировано";
-      persist(clients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(work => work.id === appointment.workId ? { ...work, status: workStatus } : work) })) }))));
+      persist(clients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(work => work.id === appointment.workId ? { ...work, status: workStatus } : work) })) })));
       if (workStatus === "Выполнено") queueCompletedWorkNotifications(appointment.workId);
     }
   };
