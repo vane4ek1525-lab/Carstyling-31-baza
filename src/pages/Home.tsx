@@ -592,15 +592,20 @@ export default function Home() {
     if (!existingAppointment || existingAppointment.status === "Завершена" || existingAppointment.status === "Отменена") return;
     const nextAppointments = appointments.map(item => item.id === appointmentId ? { ...item, status } : item);
     const appointment = appointments.find(item => item.id === appointmentId);
+    let nextSettings = studioSettings;
     if (appointment?.workId) {
       const workStatus: WorkStatus = status === "Завершена" ? "Выполнено" : status === "Отменена" ? "Отменено" : status === "Подтверждена" ? "В работе" : "Запланировано";
       let nextClients = clients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(work => work.id === appointment.workId ? { ...work, status: workStatus } : work) })) }));
-      let nextSettings = studioSettings;
-      if (workStatus === "Выполнено") { const consumed = consumeProtectiveFilm(appointment.workId, nextClients); if (!consumed) return; nextClients = consumed.clients; nextSettings = consumed.settings; }
+      if (workStatus === "Выполнено") {
+        const consumed = consumeProtectiveFilm(appointment.workId, nextClients);
+        if (!consumed) return;
+        nextClients = consumed.clients;
+        nextSettings = consumed.settings;
+      }
       persist(nextClients, nextSettings);
       if (workStatus === "Выполнено") queueCompletedWorkNotifications(appointment.workId);
     }
-    persistAppointments(nextAppointments, appointment?.workId && status === "Завершена" ? (clients.flatMap(client => client.cars.flatMap(car => car.works)).find(work => work.id === appointment.workId)?.filmStockConsumed ? { ...studioSettings, inventory: studioSettings.inventory?.map(item => item.id === "protective-film-roll" ? { ...item, stock: item.stock } : item) } : studioSettings) : studioSettings);
+    persistAppointments(nextAppointments, nextSettings);
   };
   const deleteWork = (workId: number) => { if (!selectedClient || !selectedCar) return; persist(clients.map(c => c.id === selectedClient.id ? { ...c, cars: c.cars.map(car => car.id === selectedCar.id ? { ...car, works: car.works.filter(w => w.id !== workId) } : car) } : c)); persistAppointments(appointments.filter(item => item.workId !== workId)); };
   const addAppointment = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const f = new FormData(e.currentTarget); let nextClients = clients; let clientId = Number(f.get("clientId")); let carId = Number(f.get("carId")); if (appointmentNewClient) { const clientIdNew = Date.now(); const carIdNew = clientIdNew + 1; const newCar: Car = { id: carIdNew, plate: String(f.get("newPlate") || ""), brand: String(f.get("newBrand") || ""), model: String(f.get("newModel") || ""), works: [] }; const newClient: Client = { id: clientIdNew, name: String(f.get("newName") || "Новый клиент"), phone: String(f.get("newPhone") || ""), cars: [newCar] }; nextClients = [newClient, ...clients]; clientId = clientIdNew; carId = carIdNew; setSelectedClientId(clientId); setSelectedCarId(carId); } const selectedAppointmentServices = Object.entries(appointmentServicePrices).map(([key, value]) => { const [category, ...parts] = key.split("::"); const item = parts.join("::"); const isCustom = item === "Свой вариант"; const area = calculateAreaMetrics(category, appointmentServiceDimensions[key], studioSettings); const areaBased = isAreaBasedCategory(category); return { name: isCustom ? (appointmentCustomServiceNames[category] || item) : item, category, price: parseMoneyInput(value), cost: areaBased ? area.cost : parseMoneyInput(appointmentServiceCosts[key]), ...(areaBased ? { widthM: area.width, heightM: area.height, areaM2: area.area, ratePerM2: area.rate } : {}) }; }).filter(service => service.name); if (!selectedAppointmentServices.length) return; const workId = Date.now() + 2; const work: Work = { id: workId, date: String(f.get("date") || todayISO()), time: String(f.get("time") || "10:00"), status: "Запланировано", services: selectedAppointmentServices, note: String(f.get("note") || "") }; const updated = nextClients.map(c => c.id === clientId ? { ...c, cars: c.cars.map(car => car.id === carId ? { ...car, works: [work, ...car.works] } : car) } : c); const item: Appointment = { id: Date.now() + 3, workId, date: work.date, time: work.time || "10:00", clientId, carId, service: work.services.map(service => service.name).join(", "), category: work.services.map(service => service.category).join(", "), price: work.services.reduce((sum, service) => sum + service.price, 0), note: work.note, status: "Запланирована" }; persist(updated); persistAppointments([...appointments, item]); setModal(null); };
