@@ -58,7 +58,9 @@ function normalizeStudioSettings(value: unknown): StudioSettings {
     telegramBotUsername: typeof raw.telegramBotUsername === "string" ? raw.telegramBotUsername.replace(/^@/, "").trim() : "",
     telegramEnabled: raw.telegramEnabled === true,
     telegramMessageTemplate: typeof raw.telegramMessageTemplate === "string" ? raw.telegramMessageTemplate : defaultStudioSettings.telegramMessageTemplate,
-    telegramReadyEnabled: raw.telegramReadyEnabled !== false,\n    telegramReviewEnabled: raw.telegramReviewEnabled !== false,\n    telegramReviewUrl: typeof raw.telegramReviewUrl === "string" ? raw.telegramReviewUrl : "",
+    telegramReadyEnabled: raw.telegramReadyEnabled !== false,
+    telegramReviewEnabled: raw.telegramReviewEnabled !== false,
+    telegramReviewUrl: typeof raw.telegramReviewUrl === "string" ? raw.telegramReviewUrl : "",
   };
 }
 
