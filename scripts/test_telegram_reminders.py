@@ -115,6 +115,18 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(len(set(selected)), 30)
         self.assertEqual(len(reminders.REMINDER_TEMPLATES), 30)
 
+    def test_rotated_template_uses_real_line_breaks(self):
+        state = {}
+        selected = reminders.select_message_template(
+            {"telegramMessageTemplate": reminders.DEFAULT_REMINDER_TEMPLATE}, state
+        )
+        self.assertNotIn("\\n", selected)
+        client = {"name": "Тест"}
+        appointment = {"date": "2026-12-12", "time": "12:00"}
+        rendered = reminders.render_message(selected, client, appointment, None)
+        self.assertIn("\n", rendered)
+        self.assertNotIn("\\n", rendered)
+
     def test_custom_template_is_preserved(self):
         custom = "Персональное сообщение для {name}: {date} {time}"
         state = {}
