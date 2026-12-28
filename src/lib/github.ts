@@ -363,7 +363,7 @@ export async function queueTelegramWorkEvent(cfg: GhConfig, clientId: number, wo
   return updateTelegramState(cfg, state => {
     const queue = Array.isArray(state.manualQueue) ? [...state.manualQueue] : [];
     const alreadyQueued = queue.some(item => item.event_type === eventType && Number(item.work_id) === workId);
-    const alreadySent = (state.sent || []).includes(${eventType}:${workId});
+    const alreadySent = (state.sent || []).includes(`${eventType}:${workId}`);
     if (!alreadyQueued && !alreadySent) {
       const requestId = typeof crypto !== "undefined" && "randomUUID" in crypto
         ? crypto.randomUUID()
