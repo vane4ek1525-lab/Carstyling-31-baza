@@ -86,12 +86,32 @@ class ReminderTests(unittest.TestCase):
             delivered = reminders.process_manual_requests(data, state)
         self.assertEqual(delivered, 1)
         message = send.call_args.args[1]
-        self.assertIn("автомобиль готов", message)
+        self.assertTrue(any(message.startswith(prefix) for prefix in ("✨", "🚘", "🏁", "💎", "⚡", "🛠", "🌟", "🚗", "🎯", "🔧", "😎", "📣", "🚀", "💫", "🔝", "🧽", "🏆", "🚦", "📍")) or "финишная прямая" in message)
         self.assertIn("CARSTYLING 31", message)
         self.assertIn("Mitsubishi Lancer 9", message)
         self.assertIn("Полировка фар", message)
         self.assertIn("3 500 ₽", message)
+        self.assertIn("+79040873995", message)
+        self.assertIn("WhatsApp", message)
+        self.assertIn("https://wa.me/79040873995", message)
+        self.assertIn("Telegram", message)
+        self.assertTrue(any(phrase in message for phrase in reminders.READY_CONTACT_LINES))
         self.assertIn("ready:90", state["sent"])
+
+
+    def test_ready_notifications_rotate_creative_openings_and_contact_notes(self):
+        client = {"name": "Клиент"}
+        car = {"brand": "Mitsubishi", "model": "Lancer 9"}
+        work = {"services": [{"category": "Оклейка броне плёнкой", "name": "Фары", "price": 6000}]}
+        messages = [reminders.render_work_event("ready", client, car, work, {}) for _ in range(80)]
+        self.assertGreater(len({message.split("\\n", 1)[0] for message in messages}), 10)
+        for message in messages:
+            self.assertIn("+79040873995", message)
+            self.assertIn("WhatsApp", message)
+            self.assertIn("Telegram", message)
+            self.assertIn("Lancer 9", message)
+            self.assertIn("6 000 ₽", message)
+            self.assertTrue(any(note in message for note in reminders.READY_CONTACT_LINES))
 
     def test_review_event_waits_until_24_hour_delay_has_elapsed(self):
         data, state = self.make_data()
