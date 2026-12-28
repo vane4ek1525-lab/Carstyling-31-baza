@@ -299,7 +299,7 @@ export type TelegramState = {
   connections?: Record<string, { chat_id: number | string; code?: string }>;
   sent?: string[];
   deliveries?: Record<string, TelegramDeliveryRecord>;
-  manualQueue?: Array<{ request_id: string; appointment_id: number; requested_at: string }>;
+  manualQueue?: Array<{ request_id: string; appointment_id?: number; requested_at: string; event_type?: "ready" | "review"; client_id?: number; work_id?: number; not_before?: string }>;
 };
 
 async function readTelegramState(cfg: GhConfig): Promise<{ state: TelegramState; sha: string | null }> {
@@ -353,6 +353,29 @@ export async function queueTelegramReminder(cfg: GhConfig, appointmentId: number
         ? crypto.randomUUID()
         : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
       queue.push({ request_id: requestId, appointment_id: appointmentId, requested_at: new Date().toISOString() });
+    }
+    return { ...state, manualQueue: queue };
+  });
+}
+
+
+export async function queueTelegramWorkEvent(cfg: GhConfig, clientId: number, workId: number, eventType: "ready" | "review", delayMs = 0): Promise<TelegramState> {
+  return updateTelegramState(cfg, state => {
+    const queue = Array.isArray(state.manualQueue) ? [...state.manualQueue] : [];
+    const alreadyQueued = queue.some(item => item.event_type === eventType && Number(item.work_id) === workId);
+    const alreadySent = (state.sent || []).includes(${eventType}:${workId});
+    if (!alreadyQueued && !alreadySent) {
+      const requestId = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      queue.push({
+        request_id: requestId,
+        event_type: eventType,
+        client_id: clientId,
+        work_id: workId,
+        requested_at: new Date().toISOString(),
+        ...(delayMs > 0 ? { not_before: new Date(Date.now() + delayMs).toISOString() } : {}),
+      });
     }
     return { ...state, manualQueue: queue };
   });
