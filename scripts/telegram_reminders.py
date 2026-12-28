@@ -23,6 +23,8 @@ API = "https://api.github.com"
 
 CONTACT_PHONE = "+79040873995"
 CONTACT_PHONE_DIGITS = "79040873995"
+WHATSAPP_URL = "https://wa.me/79040873995?s=p"
+TELEGRAM_URL = "https://t.me/Vanek31russ"
 READY_TEMPLATES = [
     "✨ {name}, финишная прямая пройдена — ваш автомобиль готов к выдаче!",
     "🚘 Отличные новости, {name}: ваш автомобиль уже ждёт возвращения домой!",
@@ -195,8 +197,30 @@ def write_private_json(path: str, value: dict, sha: str | None, message: str) ->
     github_api("PUT", path, payload)
 
 
-def send_text(chat_id: int | str, text: str) -> None:
-    telegram("sendMessage", {"chat_id": chat_id, "text": text[:4096], "disable_web_page_preview": True})
+def send_text(chat_id: int | str, text: str, reply_markup: dict | None = None, entities: list[dict] | None = None) -> None:
+    payload = {"chat_id": chat_id, "text": text[:4096], "disable_web_page_preview": True}
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    if entities:
+        payload["entities"] = entities
+    telegram("sendMessage", payload)
+
+
+def send_ready_text(chat_id: int | str, text: str) -> None:
+    """Send a ready notice with direct messenger buttons and a tappable phone entity."""
+    offset = text.find(CONTACT_PHONE)
+    entities = []
+    if offset >= 0:
+        utf16_offset = len(text[:offset].encode("utf-16-le")) // 2
+        utf16_length = len(CONTACT_PHONE.encode("utf-16-le")) // 2
+        entities.append({"type": "phone_number", "offset": utf16_offset, "length": utf16_length})
+    keyboard = {
+        "inline_keyboard": [[
+            {"text": "WhatsApp", "url": WHATSAPP_URL},
+            {"text": "Telegram", "url": TELEGRAM_URL},
+        ]]
+    }
+    send_text(chat_id, text, reply_markup=keyboard, entities=entities)
 
 
 def all_clients(data: dict) -> list[dict]:
@@ -367,8 +391,7 @@ def render_work_event(event_type: str, client: dict, car: dict, work: dict, sett
             f"Итого: {total_text}\n"
             f"{followup}\n\n"
             f"📞 {CONTACT_PHONE}\n"
-            f"🟢 WhatsApp: https://wa.me/{CONTACT_PHONE_DIGITS}\n"
-            f"✈️ Telegram: tg://resolve?phone={CONTACT_PHONE_DIGITS}\n\n"
+            f"Мессенджеры — кнопки WhatsApp и Telegram ниже.\n\n"
             f"{contact_note}"
         )
     review_url = str(settings.get("telegramReviewUrl") or "").strip()
@@ -421,7 +444,7 @@ def process_manual_requests(data: dict, state: dict) -> int:
                 continue
             car = next((item for item in client.get("cars", []) if any(str(entry.get("id")) == str(request.get("work_id")) for entry in item.get("works", []))), {})
             try:
-                send_text(connection["chat_id"], render_work_event(event_type, client, car, work, settings, state))
+                send_ready_text(connection["chat_id"], render_work_event(event_type, client, car, work, settings, state)) if event_type == "ready" else send_text(connection["chat_id"], render_work_event(event_type, client, car, work, settings, state))
             except (urllib.error.URLError, RuntimeError) as error:
                 deliveries[event_key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": str(error)[:300]}
                 remaining.append(request)
