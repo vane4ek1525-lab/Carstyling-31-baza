@@ -74,7 +74,8 @@ export default function StudioManagement({ clients, appointments, settings, onSa
   }));
   const ranking=[...serviceRows.values()].sort((a,b)=>(b.revenue-b.cost)-(a.revenue-a.cost));
   const inventory=settings.inventory||[];
-  const activeWorks=all.filter(x=>x.work.status==="Запланировано"||x.work.status==="В работе");\n  const manualInventory=inventory.filter(item=>item.id!=="protective-film-roll");
+  const activeWorks=all.filter(x=>x.work.status==="Запланировано"||x.work.status==="В работе");
+  const manualInventory=inventory.filter(item=>item.id!=="protective-film-roll");
   const checklistWorks=all.filter(x=>x.work.status!=="Отменено");
   const addMaterial=()=>{
     const name=newName.trim(); if(!name) return;
