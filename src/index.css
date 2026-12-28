@@ -884,3 +884,5 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
 @media(max-width:560px){.studio-tools{padding:14px}.studio-kpis,.studio-kpis.finance{grid-template-columns:1fr 1fr}.studio-hours{grid-template-columns:1fr}.studio-material-list>div{flex-wrap:wrap}.studio-stock-actions{max-width:none;width:100%}.studio-stock-actions input{flex:1}.studio-client-list>div{flex-wrap:wrap}.studio-client-list>div>b{margin-left:auto}}
 
 .studio-duration{display:flex!important;align-items:center;gap:6px;color:var(--muted)!important;font-size:11px!important;margin:0!important}.studio-duration input{width:88px;padding:6px 7px;border:1px solid var(--line);border-radius:7px;background:#0b131b;color:#e7eef7;font-size:11px}
+
+.studio-period-compare{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:11px}.studio-period-compare b{color:#d7e4f0;font-weight:650}
