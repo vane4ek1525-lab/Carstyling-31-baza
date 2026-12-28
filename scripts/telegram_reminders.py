@@ -57,10 +57,15 @@ REMINDER_TEMPLATES = [
 ]
 
 
+def normalize_template_newlines(template: str) -> str:
+    """Convert escaped newline markers from stored templates into real line breaks."""
+    return template.replace("\\\\n", "\n").replace("\\n", "\n")
+
+
 def select_message_template(settings: dict, state: dict) -> str:
     """Use a genuine custom template; rotate built-in variants for the legacy default."""
-    configured = str(settings.get("telegramMessageTemplate") or "").replace("\\\\n", "\n").replace("\\n", "\n").strip()
-    default_normalized = DEFAULT_REMINDER_TEMPLATE.replace("\\\\n", "\n").replace("\\n", "\n").strip()
+    configured = normalize_template_newlines(str(settings.get("telegramMessageTemplate") or "")).strip()
+    default_normalized = normalize_template_newlines(DEFAULT_REMINDER_TEMPLATE).strip()
     legacy_default = (
         "Здравствуйте, {name}! Напоминаем о вашей записи в CARSTYLING 31.\n"
         "Дата: {date}\n"
@@ -87,7 +92,7 @@ def select_message_template(settings: dict, state: dict) -> str:
     selected = remaining.pop()
     state["remainingReminderTemplateIndices"] = remaining
     state["lastReminderTemplateIndex"] = selected
-    return REMINDER_TEMPLATES[selected]
+    return normalize_template_newlines(REMINDER_TEMPLATES[selected])
 
 
 def github_api(method: str, path: str, payload: dict | None = None) -> dict:
