@@ -365,7 +365,7 @@ export default function Home() {
   const totalRevenue = allWorks.reduce((sum, item) => sum + workTotal(item.work), 0);
   const totalExpenses = allWorks.reduce((sum, item) => sum + workExpenses(item.work), 0);
   const totalProfit = totalRevenue - totalExpenses;
-  const persist = (next: Client[]) => { clientsRef.current = next; setClients(next); secureStorage.setItem("carstyling31-clients", JSON.stringify(next)); if (authQuery.data) enqueueCloudSave({ clients: next, appointments: appointmentsRef.current, studioSettings, neonColor, uiSettings, uiSettingsUpdatedAt }); };
+  const persist = (next: Client[], nextStudioSettings: StudioSettings = studioSettings) => { clientsRef.current = next; setClients(next); secureStorage.setItem("carstyling31-clients", JSON.stringify(next)); if (nextStudioSettings !== studioSettings) { setStudioSettings(nextStudioSettings); secureStorage.setItem("carstyling31-studio", JSON.stringify(nextStudioSettings)); if (studioSaveTimerRef.current) clearTimeout(studioSaveTimerRef.current); } if (authQuery.data) enqueueCloudSave({ clients: next, appointments: appointmentsRef.current, studioSettings: nextStudioSettings, neonColor, uiSettings, uiSettingsUpdatedAt }); };
   const setClientDebt = (clientId: number, amount: number) => persist(clients.map(client => client.id === clientId ? { ...client, debt: amount } : client));
   const repayClientDebt = (clientId: number, amount: number) => persist(clients.map(client => client.id === clientId ? { ...client, debt: Math.max(0, (Number(client.debt) || 0) - amount) } : client));
   const persistAppointments = (next: Appointment[]) => { appointmentsRef.current = next; setAppointments(next); secureStorage.setItem("carstyling31-appointments", JSON.stringify(next)); if (authQuery.data) enqueueCloudSave({ clients: clientsRef.current, appointments: next, studioSettings, neonColor, uiSettings, uiSettingsUpdatedAt }); };
@@ -557,9 +557,9 @@ export default function Home() {
     }
     const work: Work = { id: Date.now() + 2, date: String(f.get("workDate") || todayISO()), time: String(f.get("workTime") || "12:00"), status: String(f.get("status") || "Запланировано") as WorkStatus, services: selected, note: String(f.get("note") || ""), damageMarks: [...damageMarks] };
     let updated = nextClients.map(client => client.id === clientId ? { ...client, cars: client.cars.map(car => car.id === carId ? { ...car, works: [work, ...car.works] } : car) } : client);
-    if (work.status === "Выполнено") { const consumed = consumeProtectiveFilm(work.id, updated); if (!consumed) return; updated = consumed; }
+    let nextSettings = studioSettings; if (work.status === "Выполнено") { const consumed = consumeProtectiveFilm(work.id, updated); if (!consumed) return; updated = consumed.clients; nextSettings = consumed.settings; }
     const calendarItem: Appointment = { id: Date.now() + 3, workId: work.id, date: work.date, time: work.time || "12:00", clientId, carId, service: work.services.map(service => service.name).join(", "), category: work.services.map(service => service.category).join(", "), price: work.services.reduce((sum, service) => sum + service.price, 0), note: work.note, status: work.status === "Выполнено" ? "Завершена" : work.status === "Отменено" ? "Отменена" : work.status === "В работе" ? "Подтверждена" : "Запланирована" };
-    persist(updated);
+    persist(updated, nextSettings);
     persistAppointments([...appointments.filter(item => item.workId !== work.id), calendarItem]);
     setDamageMarks([]);
     setDamageType("dent");
@@ -569,11 +569,11 @@ export default function Home() {
   };
   const syncAppointmentStatus = (workId: number, status: WorkStatus, currentAppointments = appointments) => { const appointmentStatus = status === "Выполнено" ? "Завершена" : status === "Отменено" ? "Отменена" : status === "В работе" ? "Подтверждена" : "Запланирована"; persistAppointments(currentAppointments.map(item => item.workId === workId ? { ...item, status: appointmentStatus } : item)); };
   const updateWorkServicePrice = (workId: number, serviceIndex: number, price: number) => { const next = clients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(work => work.id === workId && (work.status === "Запланировано" || work.status === "В работе") ? { ...work, services: work.services.map((service, index) => index === serviceIndex ? { ...service, price: Math.max(0, price) } : service) } : work) })) })); const updatedWork = next.flatMap(client => client.cars.flatMap(car => car.works)).find(work => work.id === workId); if (!updatedWork) return; persist(next); persistAppointments(appointments.map(item => item.workId === workId ? { ...item, price: updatedWork.services.reduce((sum, service) => sum + service.price, 0), service: updatedWork.services.map(service => service.name).join(", "), category: updatedWork.services.map(service => service.category).join(", ") } : item)); };
-  const consumeProtectiveFilm = (workId: number, nextClients: Client[]): Client[] | null => {
+  const consumeProtectiveFilm = (workId: number, nextClients: Client[]): { clients: Client[]; settings: StudioSettings } | null => {
     const work = nextClients.flatMap(client => client.cars.flatMap(car => car.works)).find(item => item.id === workId);
-    if (!work || work.filmStockConsumed) return nextClients;
+    if (!work || work.filmStockConsumed) return { clients: nextClients, settings: studioSettings };
     const area = Math.round(work.services.filter(service => service.category === "Оклейка броне плёнкой").reduce((sum, service) => sum + (Number(service.areaM2) || (Number(service.widthM)||0)*(Number(service.heightM)||0)), 0) * 10000) / 10000;
-    if (area <= 0) return nextClients;
+    if (area <= 0) return { clients: nextClients, settings: studioSettings };
     const film = (studioSettings.inventory || []).find(item => item.id === "protective-film-roll");
     if (!film || film.stock + 0.000001 < area) {
       window.alert("Недостаточно защитной плёнки на складе. Нужно: " + area.toLocaleString("ru-RU") + " м². Остаток: " + (film?.stock || 0).toLocaleString("ru-RU") + " м². Добавьте рулон в разделе «Управление → Материалы».");
@@ -581,11 +581,12 @@ export default function Home() {
     }
     const used = { inventoryId: film.id, name: film.name, quantity: area, unit: "м²", unitCost: film.price };
     const nextInventory = (studioSettings.inventory || []).map(item => item.id === film.id ? { ...item, stock: Math.max(0, Math.round((item.stock-area)*10000)/10000) } : item);
-    saveStudioSettings({ ...studioSettings, inventory: nextInventory }, true);
-    return nextClients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(item => item.id === workId ? { ...item, status: "Выполнено", filmStockConsumed: true, materials: [...(item.materials || []), used] } : item) })) }));
+    const nextSettings = { ...studioSettings, inventory: nextInventory };
+    const updatedClients = nextClients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(item => item.id === workId ? { ...item, status: "Выполнено", filmStockConsumed: true, materials: [...(item.materials || []), used] } : item) })) }));
+    return { clients: updatedClients, settings: nextSettings };
   };
-  const updateWorkStatus = (workId: number, status: WorkStatus) => { if (!selectedClient || !selectedCar) return; const existing = selectedCar.works.find(work => work.id === workId); if (!existing || !existing.status || existing.status === "Выполнено" || existing.status === "Отменено") return; let next = clients.map(c => c.id === selectedClient.id ? { ...c, cars: c.cars.map(car => car.id === selectedCar.id ? { ...car, works: car.works.map(w => w.id === workId ? { ...w, status } : w) } : car) } : c); if (status === "Выполнено") { const consumed = consumeProtectiveFilm(workId, next); if (!consumed) return; next = consumed; } persist(next); syncAppointmentStatus(workId, status); if (status === "Выполнено") queueCompletedWorkNotifications(workId); };
-  const updateAnyWorkStatus = (workId: number, status: WorkStatus) => { const existing = clients.flatMap(client => client.cars.flatMap(car => car.works)).find(work => work.id === workId); if (!existing || !existing.status || existing.status === "Выполнено" || existing.status === "Отменено") return; let next = clients.map(c => ({ ...c, cars: c.cars.map(car => ({ ...car, works: car.works.map(w => w.id === workId ? { ...w, status } : w) })) })); if (status === "Выполнено") { const consumed = consumeProtectiveFilm(workId, next); if (!consumed) return; next = consumed; } persist(next); syncAppointmentStatus(workId, status); if (status === "Выполнено") queueCompletedWorkNotifications(workId); };
+  const updateWorkStatus = (workId: number, status: WorkStatus) => { if (!selectedClient || !selectedCar) return; const existing = selectedCar.works.find(work => work.id === workId); if (!existing || !existing.status || existing.status === "Выполнено" || existing.status === "Отменено") return; let next = clients.map(c => c.id === selectedClient.id ? { ...c, cars: c.cars.map(car => car.id === selectedCar.id ? { ...car, works: car.works.map(w => w.id === workId ? { ...w, status } : w) } : car) } : c); let nextSettings = studioSettings; if (status === "Выполнено") { const consumed = consumeProtectiveFilm(workId, next); if (!consumed) return; next = consumed.clients; nextSettings = consumed.settings; } persist(next, nextSettings); syncAppointmentStatus(workId, status); if (status === "Выполнено") queueCompletedWorkNotifications(workId); };
+  const updateAnyWorkStatus = (workId: number, status: WorkStatus) => { const existing = clients.flatMap(client => client.cars.flatMap(car => car.works)).find(work => work.id === workId); if (!existing || !existing.status || existing.status === "Выполнено" || existing.status === "Отменено") return; let next = clients.map(c => ({ ...c, cars: c.cars.map(car => ({ ...car, works: car.works.map(w => w.id === workId ? { ...w, status } : w) })) })); let nextSettings = studioSettings; if (status === "Выполнено") { const consumed = consumeProtectiveFilm(workId, next); if (!consumed) return; next = consumed.clients; nextSettings = consumed.settings; } persist(next, nextSettings); syncAppointmentStatus(workId, status); if (status === "Выполнено") queueCompletedWorkNotifications(workId); };
   const updateAppointmentStatus = (appointmentId: number, status: AppointmentStatus) => {
     const existingAppointment = appointments.find(item => item.id === appointmentId);
     if (!existingAppointment || existingAppointment.status === "Завершена" || existingAppointment.status === "Отменена") return;
@@ -594,8 +595,9 @@ export default function Home() {
     if (appointment?.workId) {
       const workStatus: WorkStatus = status === "Завершена" ? "Выполнено" : status === "Отменена" ? "Отменено" : status === "Подтверждена" ? "В работе" : "Запланировано";
       let nextClients = clients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(work => work.id === appointment.workId ? { ...work, status: workStatus } : work) })) }));
-      if (workStatus === "Выполнено") { const consumed = consumeProtectiveFilm(appointment.workId, nextClients); if (!consumed) return; nextClients = consumed; }
-      persist(nextClients);
+      let nextSettings = studioSettings;
+      if (workStatus === "Выполнено") { const consumed = consumeProtectiveFilm(appointment.workId, nextClients); if (!consumed) return; nextClients = consumed.clients; nextSettings = consumed.settings; }
+      persist(nextClients, nextSettings);
       if (workStatus === "Выполнено") queueCompletedWorkNotifications(appointment.workId);
     }
     persistAppointments(nextAppointments);
