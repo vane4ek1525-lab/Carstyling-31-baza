@@ -58,9 +58,18 @@ REMINDER_TEMPLATES = [
 
 
 def select_message_template(settings: dict, state: dict) -> str:
-    """Use a custom template when configured; otherwise shuffle all 30 before repeating."""
-    configured = str(settings.get("telegramMessageTemplate") or "").strip()
-    if configured and configured != DEFAULT_REMINDER_TEMPLATE:
+    """Use a genuine custom template; rotate built-in variants for the legacy default."""
+    configured = str(settings.get("telegramMessageTemplate") or "").replace("\\n", "\n").strip()
+    legacy_default = (
+        "Здравствуйте, {name}! Напоминаем о вашей записи в CARSTYLING 31.\n"
+        "Дата: {date}\n"
+        "Время: {time}\n"
+        "Услуги:\n"
+        "{services}\n"
+        "Итого: {total}\n"
+        "По возможности наличными."
+    )
+    if configured and configured not in (DEFAULT_REMINDER_TEMPLATE, legacy_default):
         return configured
     remaining = state.get("remainingReminderTemplateIndices")
     if not isinstance(remaining, list) or any(
