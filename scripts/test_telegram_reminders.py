@@ -130,6 +130,40 @@ class ReminderTests(unittest.TestCase):
         selected = reminders.select_message_template({"telegramMessageTemplate": custom}, {})
         self.assertEqual(selected, "Привет, {name}!\nДата: {date}")
 
+
+    def test_all_30_rotated_templates_include_date_time_studio_services_and_total(self):
+        data, state = self.make_data()
+        data["appointments"][0]["date"] = "2026-12-29"
+        work = data["clients"][0]["cars"][0]["works"][0]
+        work["services"] = [
+            {"category": "Доп услуги", "name": "Полировка автомобиля", "price": 5842}
+        ]
+        for template in reminders.REMINDER_TEMPLATES:
+            message = reminders.render_message(
+                reminders.normalize_template_newlines(template),
+                data["clients"][0],
+                data["appointments"][0],
+                work,
+            )
+            self.assertIn("29.12.2026", message)
+            self.assertIn("12:00", message)
+            self.assertIn("CARSTYLING 31", message)
+            self.assertIn("Доп услуги — Полировка автомобиля — 5 842 ₽", message)
+            self.assertIn("5 842 ₽", message)
+
+    def test_template_missing_time_and_studio_gets_required_details_appended(self):
+        data, state = self.make_data()
+        template = "Привет, {name}! Услуги:\\n{services}\\nИтого: {total}"
+        message = reminders.render_message(
+            reminders.normalize_template_newlines(template),
+            data["clients"][0],
+            data["appointments"][0],
+            data["clients"][0]["cars"][0]["works"][0],
+        )
+        self.assertIn("12.12.2026", message)
+        self.assertIn("12:00", message)
+        self.assertIn("CARSTYLING 31", message)
+
     def test_custom_template_is_preserved(self):
         custom = "Персональное сообщение для {name}: {date} {time}"
         state = {}

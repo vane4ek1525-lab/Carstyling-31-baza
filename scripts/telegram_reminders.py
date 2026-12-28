@@ -238,11 +238,29 @@ def render_message(template: str, client: dict, appointment: dict, work: dict | 
     values = {
         "name": str(client.get("name") or "клиент"),
         "date": date_value,
-        "time": str(appointment.get("time") or ""),
+        "time": str(appointment.get("time") or "не указано"),
         "services": "\n".join(lines),
         "total": total_text,
     }
-    return re.sub(r"\{(name|date|time|services|total)\}", lambda match: values[match.group(1)], template)
+    message = re.sub(r"\{(name|date|time|services|total)\}", lambda match: values[match.group(1)], template)
+
+    # Every reminder must contain the appointment's date, time, studio name,
+    # full service list, and total even if a rotated wording omits a field.
+    required_details = []
+    if date_value not in message:
+        required_details.append(f"📅 Дата: {date_value}")
+    if values["time"] not in message:
+        required_details.append(f"⏰ Время: {values['time']}")
+    if "CARSTYLING 31" not in message:
+        required_details.append("📍 CARSTYLING 31")
+    services_text = values["services"]
+    if services_text not in message:
+        required_details.append(f"🔧 Услуги:\n{services_text}")
+    if total_text not in message:
+        required_details.append(f"💰 Итого: {total_text}")
+    if required_details:
+        message = message.rstrip() + "\n\n" + "\n".join(required_details)
+    return message
 
 
 def appointment_key(appointment: dict) -> str:
