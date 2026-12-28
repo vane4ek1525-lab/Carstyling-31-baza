@@ -76,6 +76,43 @@ class ReminderTests(unittest.TestCase):
         send.assert_called_once()
         self.assertEqual(send.call_args.args[0], 12345)
 
+    def test_vehicle_ready_event_is_sent_for_completed_work(self):
+        data, state = self.make_data()
+        work = data["clients"][0]["cars"][0]["works"][0]
+        work["status"] = "Выполнено"
+        data["clients"][0]["cars"][0].update({"brand": "Mitsubishi", "model": "Lancer 9", "plate": "А123ВС31"})
+        state["manualQueue"] = [{"request_id": "ready-1", "event_type": "ready", "client_id": 5, "work_id": 90}]
+        with patch.object(reminders, "send_text") as send:
+            delivered = reminders.process_manual_requests(data, state)
+        self.assertEqual(delivered, 1)
+        message = send.call_args.args[1]
+        self.assertIn("автомобиль готов", message)
+        self.assertIn("CARSTYLING 31", message)
+        self.assertIn("Mitsubishi Lancer 9", message)
+        self.assertIn("Полировка фар", message)
+        self.assertIn("3 500 ₽", message)
+        self.assertIn("ready:90", state["sent"])
+
+    def test_review_event_waits_until_24_hour_delay_has_elapsed(self):
+        data, state = self.make_data()
+        data["clients"][0]["cars"][0]["works"][0]["status"] = "Выполнено"
+        state["manualQueue"] = [{
+            "request_id": "review-1", "event_type": "review", "client_id": 5, "work_id": 90,
+            "not_before": "2026-12-12T18:00:00+03:00"
+        }]
+        FrozenDateTime.current = RealDateTime.fromisoformat("2026-12-12T17:59:00").replace(tzinfo=reminders.MOSCOW)
+        with patch.object(reminders, "datetime", FrozenDateTime), patch.object(reminders, "send_text") as send:
+            delivered = reminders.process_manual_requests(data, state)
+        self.assertEqual(delivered, 0)
+        send.assert_not_called()
+        self.assertEqual(len(state["manualQueue"]), 1)
+        FrozenDateTime.current = RealDateTime.fromisoformat("2026-12-12T18:01:00").replace(tzinfo=reminders.MOSCOW)
+        with patch.object(reminders, "datetime", FrozenDateTime), patch.object(reminders, "send_text") as send:
+            delivered = reminders.process_manual_requests(data, state)
+        self.assertEqual(delivered, 1)
+        self.assertIn("Спасибо, что выбрали CARSTYLING 31", send.call_args.args[1])
+        self.assertIn("review:90", state["sent"])
+
     def test_reminder_includes_category_and_subcategory_for_each_work_service(self):
         data, state = self.make_data()
         work = data["clients"][0]["cars"][0]["works"][0]

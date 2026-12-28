@@ -267,6 +267,43 @@ def appointment_key(appointment: dict) -> str:
     return f"{appointment.get('id')}:{appointment.get('date')}:{appointment.get('time')}"
 
 
+def render_work_event(event_type: str, client: dict, car: dict, work: dict, settings: dict) -> str:
+    services = []
+    total = 0.0
+    for service in work.get("services") or []:
+        category = str(service.get("category") or "").strip()
+        name = str(service.get("name") or "Услуга")
+        try:
+            price = float(service.get("price") or 0)
+        except (TypeError, ValueError):
+            price = 0.0
+        total += price
+        label = f"{category} — {name}" if category else name
+        services.append(f"• {label} — {price:,.0f} ₽".replace(",", " "))
+    services_text = "\n".join(services) or "• Детали уточняются"
+    total_text = f"{total:,.0f} ₽".replace(",", " ")
+    vehicle = " ".join(str(car.get(key) or "") for key in ("brand", "model")).strip()
+    plate = str(car.get("plate") or "").strip()
+    vehicle_line = " · ".join(part for part in (vehicle, plate) if part)
+    if event_type == "ready":
+        return (
+            f"🚗 {client.get('name', 'Здравствуйте')}, ваш автомобиль готов!\n\n"
+            f"CARSTYLING 31\n"
+            f"{vehicle_line}\n\n"
+            f"Выполненные работы:\n{services_text}\n\n"
+            f"Итого: {total_text}\n"
+            "Можете согласовать удобное время, чтобы забрать автомобиль."
+        )
+    review_url = str(settings.get("telegramReviewUrl") or "").strip()
+    message = (
+        f"Спасибо, что выбрали CARSTYLING 31, {client.get('name', 'наш клиент')}!\n\n"
+        f"Надеемся, результат вас радует. Будем благодарны, если вы поделитесь впечатлением о нашей работе."
+    )
+    if review_url:
+        message += f"\n\nОставить отзыв: {review_url}"
+    return message
+
+
 def process_manual_requests(data: dict, state: dict) -> int:
     appointments = [item for item in data.get("appointments", []) if isinstance(item, dict)]
     clients = all_clients(data)
@@ -279,6 +316,42 @@ def process_manual_requests(data: dict, state: dict) -> int:
     settings = data.get("studioSettings") or {}
     for request in queue:
         if not isinstance(request, dict):
+            continue
+        event_type = request.get("event_type")
+        if event_type in ("ready", "review"):
+            client_id = str(request.get("client_id"))
+            client = next((item for item in clients if str(item.get("id")) == client_id), None)
+            work = find_work(client, request.get("work_id")) if client else None
+            event_key = f"{event_type}:{request.get('work_id')}"
+            if event_key in sent:
+                continue
+            if not client or not work or work.get("status") != "Выполнено":
+                deliveries[event_key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": "Завершённая работа или клиент не найдены."}
+                continue
+            not_before = request.get("not_before")
+            if not_before:
+                try:
+                    scheduled = datetime.fromisoformat(str(not_before).replace("Z", "+00:00")).astimezone(MOSCOW)
+                except ValueError:
+                    scheduled = datetime.now(MOSCOW)
+                if datetime.now(MOSCOW) < scheduled:
+                    remaining.append(request)
+                    continue
+            connection = connections.get(client_id)
+            if not connection:
+                deliveries[event_key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": "Нет привязанного Telegram-чата."}
+                remaining.append(request)
+                continue
+            car = next((item for item in client.get("cars", []) if any(str(entry.get("id")) == str(request.get("work_id")) for entry in item.get("works", []))), {})
+            try:
+                send_text(connection["chat_id"], render_work_event(event_type, client, car, work, settings))
+            except (urllib.error.URLError, RuntimeError) as error:
+                deliveries[event_key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": str(error)[:300]}
+                remaining.append(request)
+                continue
+            sent.add(event_key)
+            deliveries[event_key] = {"status": "sent", "sent_at": datetime.now(MOSCOW).isoformat()}
+            delivered += 1
             continue
         appointment = next((item for item in appointments if str(item.get("id")) == str(request.get("appointment_id"))), None)
         if not appointment or appointment.get("status") not in ("Запланирована", "Подтверждена"):
