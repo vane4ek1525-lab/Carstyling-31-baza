@@ -15,7 +15,7 @@ type ServiceCategory = { name: string; items: string[] };
 type DamageType = "dent" | "chip" | "deepScratch" | "lightScratch";
 type DamageView = "top" | "left" | "right" | "front" | "rear";
 type DamageMark = { x: number; y: number; type: DamageType; view?: DamageView; coordinateSpace?: "lancer9-reference-v1" };
-type Work = { id: number; date: string; time?: string; status?: WorkStatus; damageMarks?: DamageMark[]; checklist?: { title: string; done: boolean }[]; materials?: { inventoryId: string; name: string; quantity: number; unit: string; unitCost: number }[]; durationMinutes?: number; services: { name: string; category: string; price: number; cost?: number; widthM?: number; heightM?: number; areaM2?: number; ratePerM2?: number }[]; note: string };
+type Work = { id: number; date: string; time?: string; status?: WorkStatus; damageMarks?: DamageMark[]; checklist?: { title: string; done: boolean }[]; materials?: { inventoryId: string; name: string; quantity: number; unit: string; unitCost: number }[]; filmStockConsumed?: boolean; durationMinutes?: number; services: { name: string; category: string; price: number; cost?: number; widthM?: number; heightM?: number; areaM2?: number; ratePerM2?: number }[]; note: string };
 type ServiceDimension = { width: string; height: string };
 type Car = { id: number; plate: string; brand: string; model: string; photo?: string; works: Work[] };
 type Client = { id: number; name: string; phone: string; telegramConnectCode?: string; debt?: number; cars: Car[] };
@@ -136,7 +136,8 @@ function calculateAreaMetrics(category: string, dimensions: ServiceDimension | u
   const width = parseDecimal(dimensions?.width);
   const height = parseDecimal(dimensions?.height);
   const area = Math.round(width * height * 1000000) / 1000000;
-  const rate = category === "Оклейка броне плёнкой" ? settings.filmRate : category === "Шумовиброизоляция" ? settings.soundRate : 0;
+  const filmMaterial = settings.inventory?.find(item => item.id === "protective-film-roll");
+  const rate = category === "Оклейка броне плёнкой" ? (filmMaterial?.price ?? settings.filmRate) : category === "Шумовиброизоляция" ? settings.soundRate : 0;
   return { width, height, area, rate, cost: Math.round(area * rate * 100) / 100 };
 }
 function calculateSelectedExpenses(prices: Record<string, string>, costs: Record<string, string>, dimensions: Record<string, ServiceDimension>, settings: StudioSettings) {
@@ -528,7 +529,7 @@ export default function Home() {
       const base = parts.join("::");
       const area = calculateAreaMetrics(category, workDimensions[key], studioSettings);
       const areaBased = isAreaBasedCategory(category);
-      return { name: base === "Свой вариант" ? (customServiceNames[category] || base) : base, category, price: parseMoneyInput(value), cost: areaBased ? area.cost : parseMoneyInput(workCosts[key]), ...(areaBased ? { widthM: area.width, heightM: area.height, areaM2: area.area, ratePerM2: area.rate } : {}) };
+      return { name: base === "Свой вариант" ? (customServiceNames[category] || base) : base, category, price: parseMoneyInput(value), cost: areaBased ? (category === "Оклейка броне плёнкой" ? 0 : area.cost) : parseMoneyInput(workCosts[key]), ...(areaBased ? { widthM: area.width, heightM: area.height, areaM2: area.area, ratePerM2: area.rate } : {}) };
     }).filter(service => service.price > 0);
     if (!selected.length) return;
     if (editingWorkId !== null) {
@@ -567,19 +568,36 @@ export default function Home() {
   };
   const syncAppointmentStatus = (workId: number, status: WorkStatus, currentAppointments = appointments) => { const appointmentStatus = status === "Выполнено" ? "Завершена" : status === "Отменено" ? "Отменена" : status === "В работе" ? "Подтверждена" : "Запланирована"; persistAppointments(currentAppointments.map(item => item.workId === workId ? { ...item, status: appointmentStatus } : item)); };
   const updateWorkServicePrice = (workId: number, serviceIndex: number, price: number) => { const next = clients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(work => work.id === workId && (work.status === "Запланировано" || work.status === "В работе") ? { ...work, services: work.services.map((service, index) => index === serviceIndex ? { ...service, price: Math.max(0, price) } : service) } : work) })) })); const updatedWork = next.flatMap(client => client.cars.flatMap(car => car.works)).find(work => work.id === workId); if (!updatedWork) return; persist(next); persistAppointments(appointments.map(item => item.workId === workId ? { ...item, price: updatedWork.services.reduce((sum, service) => sum + service.price, 0), service: updatedWork.services.map(service => service.name).join(", "), category: updatedWork.services.map(service => service.category).join(", ") } : item)); };
-  const updateWorkStatus = (workId: number, status: WorkStatus) => { if (!selectedClient || !selectedCar) return; const existing = selectedCar.works.find(work => work.id === workId); if (!existing || !existing.status || existing.status === "Выполнено" || existing.status === "Отменено") return; const next = clients.map(c => c.id === selectedClient.id ? { ...c, cars: c.cars.map(car => car.id === selectedCar.id ? { ...car, works: car.works.map(w => w.id === workId ? { ...w, status } : w) } : car) } : c); persist(next); syncAppointmentStatus(workId, status); if (status === "Выполнено") queueCompletedWorkNotifications(workId); };
-  const updateAnyWorkStatus = (workId: number, status: WorkStatus) => { const existing = clients.flatMap(client => client.cars.flatMap(car => car.works)).find(work => work.id === workId); if (!existing || !existing.status || existing.status === "Выполнено" || existing.status === "Отменено") return; persist(clients.map(c => ({ ...c, cars: c.cars.map(car => ({ ...car, works: car.works.map(w => w.id === workId ? { ...w, status } : w) })) }))); syncAppointmentStatus(workId, status); if (status === "Выполнено") queueCompletedWorkNotifications(workId); };
+  const consumeProtectiveFilm = (workId: number, nextClients: Client[]): Client[] | null => {
+    const work = clients.flatMap(client => client.cars.flatMap(car => car.works)).find(item => item.id === workId);
+    if (!work || work.filmStockConsumed) return nextClients;
+    const area = Math.round(work.services.filter(service => service.category === "Оклейка броне плёнкой").reduce((sum, service) => sum + (Number(service.areaM2) || (Number(service.widthM)||0)*(Number(service.heightM)||0)), 0) * 10000) / 10000;
+    if (area <= 0) return nextClients;
+    const film = (studioSettings.inventory || []).find(item => item.id === "protective-film-roll");
+    if (!film || film.stock + 0.000001 < area) {
+      window.alert("Недостаточно защитной плёнки на складе. Нужно: " + area.toLocaleString("ru-RU") + " м². Остаток: " + (film?.stock || 0).toLocaleString("ru-RU") + " м². Добавьте рулон в разделе «Управление → Материалы».");
+      return null;
+    }
+    const used = { inventoryId: film.id, name: film.name, quantity: area, unit: "м²", unitCost: film.price };
+    const nextInventory = (studioSettings.inventory || []).map(item => item.id === film.id ? { ...item, stock: Math.max(0, Math.round((item.stock-area)*10000)/10000) } : item);
+    saveStudioSettings({ ...studioSettings, inventory: nextInventory }, true);
+    return nextClients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(item => item.id === workId ? { ...item, status: "Выполнено", filmStockConsumed: true, materials: [...(item.materials || []), used] } : item) })) }));
+  };
+  const updateWorkStatus = (workId: number, status: WorkStatus) => { if (!selectedClient || !selectedCar) return; const existing = selectedCar.works.find(work => work.id === workId); if (!existing || !existing.status || existing.status === "Выполнено" || existing.status === "Отменено") return; let next = clients.map(c => c.id === selectedClient.id ? { ...c, cars: c.cars.map(car => car.id === selectedCar.id ? { ...car, works: car.works.map(w => w.id === workId ? { ...w, status } : w) } : car) } : c); if (status === "Выполнено") { const consumed = consumeProtectiveFilm(workId, next); if (!consumed) return; next = consumed; } persist(next); syncAppointmentStatus(workId, status); if (status === "Выполнено") queueCompletedWorkNotifications(workId); };
+  const updateAnyWorkStatus = (workId: number, status: WorkStatus) => { const existing = clients.flatMap(client => client.cars.flatMap(car => car.works)).find(work => work.id === workId); if (!existing || !existing.status || existing.status === "Выполнено" || existing.status === "Отменено") return; let next = clients.map(c => ({ ...c, cars: c.cars.map(car => ({ ...car, works: car.works.map(w => w.id === workId ? { ...w, status } : w) })) })); if (status === "Выполнено") { const consumed = consumeProtectiveFilm(workId, next); if (!consumed) return; next = consumed; } persist(next); syncAppointmentStatus(workId, status); if (status === "Выполнено") queueCompletedWorkNotifications(workId); };
   const updateAppointmentStatus = (appointmentId: number, status: AppointmentStatus) => {
     const existingAppointment = appointments.find(item => item.id === appointmentId);
     if (!existingAppointment || existingAppointment.status === "Завершена" || existingAppointment.status === "Отменена") return;
     const nextAppointments = appointments.map(item => item.id === appointmentId ? { ...item, status } : item);
-    persistAppointments(nextAppointments);
     const appointment = appointments.find(item => item.id === appointmentId);
     if (appointment?.workId) {
       const workStatus: WorkStatus = status === "Завершена" ? "Выполнено" : status === "Отменена" ? "Отменено" : status === "Подтверждена" ? "В работе" : "Запланировано";
-      persist(clients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(work => work.id === appointment.workId ? { ...work, status: workStatus } : work) })) })));
+      let nextClients = clients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(work => work.id === appointment.workId ? { ...work, status: workStatus } : work) })) }));
+      if (workStatus === "Выполнено") { const consumed = consumeProtectiveFilm(appointment.workId, nextClients); if (!consumed) return; nextClients = consumed; }
+      persist(nextClients);
       if (workStatus === "Выполнено") queueCompletedWorkNotifications(appointment.workId);
     }
+    persistAppointments(nextAppointments);
   };
   const deleteWork = (workId: number) => { if (!selectedClient || !selectedCar) return; persist(clients.map(c => c.id === selectedClient.id ? { ...c, cars: c.cars.map(car => car.id === selectedCar.id ? { ...car, works: car.works.filter(w => w.id !== workId) } : car) } : c)); persistAppointments(appointments.filter(item => item.workId !== workId)); };
   const addAppointment = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const f = new FormData(e.currentTarget); let nextClients = clients; let clientId = Number(f.get("clientId")); let carId = Number(f.get("carId")); if (appointmentNewClient) { const clientIdNew = Date.now(); const carIdNew = clientIdNew + 1; const newCar: Car = { id: carIdNew, plate: String(f.get("newPlate") || ""), brand: String(f.get("newBrand") || ""), model: String(f.get("newModel") || ""), works: [] }; const newClient: Client = { id: clientIdNew, name: String(f.get("newName") || "Новый клиент"), phone: String(f.get("newPhone") || ""), cars: [newCar] }; nextClients = [newClient, ...clients]; clientId = clientIdNew; carId = carIdNew; setSelectedClientId(clientId); setSelectedCarId(carId); } const selectedAppointmentServices = Object.entries(appointmentServicePrices).map(([key, value]) => { const [category, ...parts] = key.split("::"); const item = parts.join("::"); const isCustom = item === "Свой вариант"; const area = calculateAreaMetrics(category, appointmentServiceDimensions[key], studioSettings); const areaBased = isAreaBasedCategory(category); return { name: isCustom ? (appointmentCustomServiceNames[category] || item) : item, category, price: parseMoneyInput(value), cost: areaBased ? area.cost : parseMoneyInput(appointmentServiceCosts[key]), ...(areaBased ? { widthM: area.width, heightM: area.height, areaM2: area.area, ratePerM2: area.rate } : {}) }; }).filter(service => service.name); if (!selectedAppointmentServices.length) return; const workId = Date.now() + 2; const work: Work = { id: workId, date: String(f.get("date") || todayISO()), time: String(f.get("time") || "10:00"), status: "Запланировано", services: selectedAppointmentServices, note: String(f.get("note") || "") }; const updated = nextClients.map(c => c.id === clientId ? { ...c, cars: c.cars.map(car => car.id === carId ? { ...car, works: [work, ...car.works] } : car) } : c); const item: Appointment = { id: Date.now() + 3, workId, date: work.date, time: work.time || "10:00", clientId, carId, service: work.services.map(service => service.name).join(", "), category: work.services.map(service => service.category).join(", "), price: work.services.reduce((sum, service) => sum + service.price, 0), note: work.note, status: "Запланирована" }; persist(updated); persistAppointments([...appointments, item]); setModal(null); };
