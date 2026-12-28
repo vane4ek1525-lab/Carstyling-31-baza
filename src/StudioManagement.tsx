@@ -73,7 +73,8 @@ export default function StudioManagement({ clients, appointments, settings, onSa
   }));
   const ranking=[...serviceRows.values()].sort((a,b)=>(b.revenue-b.cost)-(a.revenue-a.cost));
   const inventory=settings.inventory||[];
-  const activeWorks=all.filter(x=>x.work.status==="Запланировано"||x.work.status==="В работе");\n  const checklistWorks=all.filter(x=>x.work.status!=="Отменено");
+  const activeWorks=all.filter(x=>x.work.status==="Запланировано"||x.work.status==="В работе");
+  const checklistWorks=all.filter(x=>x.work.status!=="Отменено");
   const addMaterial=()=>{
     const name=newName.trim(); if(!name) return;
     const item:Material={id:"mat-"+Date.now(),name,unit:newUnit,stock:Math.max(0,Number(newStock)||0),price:Math.max(0,Number(newPrice)||0),minStock:0};
