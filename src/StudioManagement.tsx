@@ -48,6 +48,10 @@ export default function StudioManagement({ clients, appointments, settings, onSa
   const finished = all.filter(x=>completed(x.work));
   const range = periodRange(period);
   const selected = finished.filter(x=>x.work.date>=range.from && x.work.date<=range.to);
+  const revenue = selected.reduce((sum,x)=>sum+revenueOf(x.work),0);
+  const expenses = selected.reduce((sum,x)=>sum+expensesOf(x.work),0);
+  const profit = revenue-expenses;
+  const avg = selected.length ? revenue/selected.length : 0;
   const previousRange = previousPeriodRange(period);
   const previousSelected = finished.filter(x=>x.work.date>=previousRange.from && x.work.date<=previousRange.to);
   const previousRevenue = previousSelected.reduce((sum,x)=>sum+revenueOf(x.work),0);
@@ -55,10 +59,6 @@ export default function StudioManagement({ clients, appointments, settings, onSa
   const previousProfit = previousRevenue-previousExpenses;
   const compare = (current:number, previous:number) => previous>0 ? (current-previous)/previous*100 : null;
   const revenueChange=compare(revenue,previousRevenue), expensesChange=compare(expenses,previousExpenses), profitChange=compare(profit,previousProfit);
-  const revenue = selected.reduce((s,x)=>s+revenueOf(x.work),0);
-  const expenses = selected.reduce((s,x)=>s+expensesOf(x.work),0);
-  const profit = revenue-expenses;
-  const avg = selected.length ? revenue/selected.length : 0;
   const customerStats = clients.map(client=>{
     const jobs=client.cars.flatMap(car=>car.works).filter(completed);
     const total=jobs.reduce((s,w)=>s+revenueOf(w),0);
