@@ -57,7 +57,8 @@ function normalizeStudioSettings(value: unknown): StudioSettings {
     serviceCategories: normalizedCategories.length ? normalizedCategories : serviceCategories,
     telegramBotUsername: typeof raw.telegramBotUsername === "string" ? raw.telegramBotUsername.replace(/^@/, "").trim() : "",
     telegramEnabled: raw.telegramEnabled === true,
-    telegramMessageTemplate: typeof raw.telegramMessageTemplate === "string" ? raw.telegramMessageTemplate : defaultStudioSettings.telegramMessageTemplate,\n    telegramReadyEnabled: raw.telegramReadyEnabled !== false,\n    telegramReviewEnabled: raw.telegramReviewEnabled !== false,\n    telegramReviewUrl: typeof raw.telegramReviewUrl === "string" ? raw.telegramReviewUrl : "",
+    telegramMessageTemplate: typeof raw.telegramMessageTemplate === "string" ? raw.telegramMessageTemplate : defaultStudioSettings.telegramMessageTemplate,
+    telegramReadyEnabled: raw.telegramReadyEnabled !== false,\n    telegramReviewEnabled: raw.telegramReviewEnabled !== false,\n    telegramReviewUrl: typeof raw.telegramReviewUrl === "string" ? raw.telegramReviewUrl : "",
   };
 }
 
@@ -628,7 +629,17 @@ export default function Home() {
       .sort((a, b) => a.startsAt - b.startsAt);
   };
   const reminderKey = (appointment: Appointment) => `${appointment.id}:${appointment.date}:${appointment.time}`;
-  const queueCompletedWorkNotifications = (workId: number) => {\n    const record = clients.flatMap(client => client.cars.flatMap(car => car.works.map(work => ({ client, work })))).find(item => item.work.id === workId);\n    if (!record) return;\n    const cfg = loadConfig();\n    if (!cfg) return;\n    const tasks: Promise<TelegramState>[] = [];\n    if (studioSettings.telegramReadyEnabled !== false) tasks.push(queueTelegramWorkEvent(cfg, record.client.id, workId, "ready"));\n    if (studioSettings.telegramReviewEnabled !== false) tasks.push(queueTelegramWorkEvent(cfg, record.client.id, workId, "review", 24 * 60 * 60 * 1000));\n    if (tasks.length) void Promise.all(tasks).then(states => setTelegramState(states[states.length - 1])).catch(error => setTelegramActionMessage(error instanceof Error ? error.message : "Не удалось поставить уведомление о готовности/отзыве в очередь."));\n  };\n  const sendManualReminder = async (appointment: Appointment) => {
+  const queueCompletedWorkNotifications = (workId: number) => {
+    const record = clients.flatMap(client => client.cars.flatMap(car => car.works.map(work => ({ client, work })))).find(item => item.work.id === workId);
+    if (!record) return;
+    const cfg = loadConfig();
+    if (!cfg) return;
+    const tasks: Promise<TelegramState>[] = [];
+    if (studioSettings.telegramReadyEnabled !== false) tasks.push(queueTelegramWorkEvent(cfg, record.client.id, workId, "ready"));
+    if (studioSettings.telegramReviewEnabled !== false) tasks.push(queueTelegramWorkEvent(cfg, record.client.id, workId, "review", 24 * 60 * 60 * 1000));
+    if (tasks.length) void Promise.all(tasks).then(states => setTelegramState(states[states.length - 1])).catch(error => setTelegramActionMessage(error instanceof Error ? error.message : "Не удалось поставить уведомление о готовности/отзыве в очередь."));
+  };
+  const sendManualReminder = async (appointment: Appointment) => {
     if (sendingReminderId !== null) return;
     const cfg = loadConfig();
     if (!cfg) { window.alert("Сначала подключите приватный GitHub-репозиторий."); return; }
