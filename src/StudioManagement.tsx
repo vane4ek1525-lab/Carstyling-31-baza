@@ -139,7 +139,7 @@ export default function StudioManagement({ clients, appointments, settings, onSa
     {section==="inventory"&&<>
       <div className="studio-section-title"><Boxes size={17}/> Остатки материалов</div>
       <div className="studio-film-roll">
-        <div><strong>Защитная плёнка</strong><small>Рулон 15 м × 1,52 м = 22,8 м². Списание по размерам деталей в заказе.</small></div>
+        <div><strong>Защитная плёнка</strong><small>Рулон 15 м × 1,52 м = 22,8 м². Автосписание при завершении заказа по размерам деталей. Пример: 0,85 × 0,75 = 0,6375 м².</small></div>
         <input aria-label="Закупочная цена одного рулона защитной плёнки" type="number" min="0.01" step="0.01" value={filmRollPrice} onChange={e=>setFilmRollPrice(e.target.value)} placeholder="Цена рулона, ₽"/>
         <button className="primary-btn" type="button" disabled={!filmRollPrice||Number(filmRollPrice.replace(",","."))<=0} onClick={addFilmRoll}><PackagePlus size={16}/> Добавить рулон</button>
         <small>Остаток: {inventory.find(item=>item.id==="protective-film-roll")?.stock.toLocaleString("ru-RU",{maximumFractionDigits:4})||"0"} м²</small>
