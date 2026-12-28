@@ -238,7 +238,7 @@ def render_message(template: str, client: dict, appointment: dict, work: dict | 
     values = {
         "name": str(client.get("name") or "клиент"),
         "date": date_value,
-        "time": str(appointment.get("time") or ""),
+        "time": str(appointment.get("time") or "не указано"),
         "services": "\n".join(lines),
         "total": total_text,
     }
