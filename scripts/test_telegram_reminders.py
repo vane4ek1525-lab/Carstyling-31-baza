@@ -78,7 +78,6 @@ class ReminderTests(unittest.TestCase):
 
     def test_reminder_includes_category_and_subcategory_for_each_work_service(self):
         data, state = self.make_data()
-        data["appointments"][0]["date"] = "2026-12-29"
         work = data["clients"][0]["cars"][0]["works"][0]
         work["services"] = [
             {"category": "Оклейка броне плёнкой", "name": "Фары", "price": 3000},
@@ -134,6 +133,7 @@ class ReminderTests(unittest.TestCase):
 
     def test_all_30_rotated_templates_include_date_time_studio_services_and_total(self):
         data, state = self.make_data()
+        data["appointments"][0]["date"] = "2026-12-29"
         work = data["clients"][0]["cars"][0]["works"][0]
         work["services"] = [
             {"category": "Доп услуги", "name": "Полировка автомобиля", "price": 5842}
