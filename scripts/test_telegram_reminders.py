@@ -103,7 +103,10 @@ class ReminderTests(unittest.TestCase):
         client = {"name": "Клиент"}
         car = {"brand": "Mitsubishi", "model": "Lancer 9"}
         work = {"services": [{"category": "Оклейка броне плёнкой", "name": "Фары", "price": 6000}]}
-        messages = [reminders.render_work_event("ready", client, car, work, {}) for _ in range(80)]
+        rotation_state = {}
+        messages = [reminders.render_work_event("ready", client, car, work, {}, rotation_state) for _ in range(80)]
+        openings = [message.split("\n", 1)[0] for message in messages]
+        self.assertTrue(all(left != right for left, right in zip(openings, openings[1:])))
         self.assertGreater(len({message.split("\n", 1)[0] for message in messages}), 10)
         for message in messages:
             self.assertIn("+79040873995", message)
