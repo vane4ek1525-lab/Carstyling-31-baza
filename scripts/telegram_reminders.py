@@ -59,8 +59,8 @@ REMINDER_TEMPLATES = [
 
 def select_message_template(settings: dict, state: dict) -> str:
     """Use a genuine custom template; rotate built-in variants for the legacy default."""
-    configured = str(settings.get("telegramMessageTemplate") or "").replace("\\n", "\n").strip()
-    default_normalized = DEFAULT_REMINDER_TEMPLATE.replace("\\\\n", "\n").strip()
+    configured = str(settings.get("telegramMessageTemplate") or "").replace("\\\\n", "\n").replace("\\n", "\n").strip()
+    default_normalized = DEFAULT_REMINDER_TEMPLATE.replace("\\\\n", "\n").replace("\\n", "\n").strip()
     legacy_default = (
         "Здравствуйте, {name}! Напоминаем о вашей записи в CARSTYLING 31.\n"
         "Дата: {date}\n"
