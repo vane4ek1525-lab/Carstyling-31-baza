@@ -15,8 +15,8 @@ type ServiceCategory = { name: string; items: string[] };
 type DamageType = "dent" | "chip" | "deepScratch" | "lightScratch";
 type DamageView = "top" | "left" | "right" | "front" | "rear";
 type DamageMark = { x: number; y: number; type: DamageType; view?: DamageView; coordinateSpace?: "lancer9-reference-v1" };
-type Work = { id: number; date: string; time?: string; status?: WorkStatus; damageMarks?: DamageMark[]; checklist?: { title: string; done: boolean }[]; materials?: { inventoryId: string; name: string; quantity: number; unit: string; unitCost: number }[]; filmStockConsumed?: boolean; durationMinutes?: number; services: { name: string; category: string; price: number; cost?: number; widthM?: number; heightM?: number; areaM2?: number; ratePerM2?: number }[]; note: string };
-type ServiceDimension = { width: string; height: string };
+type Work = { id: number; date: string; time?: string; status?: WorkStatus; damageMarks?: DamageMark[]; checklist?: { title: string; done: boolean }[]; materials?: { inventoryId: string; name: string; quantity: number; unit: string; unitCost: number }[]; filmStockConsumed?: boolean; durationMinutes?: number; services: { name: string; category: string; price: number; cost?: number; quantity?: number; widthM?: number; heightM?: number; areaM2?: number; ratePerM2?: number }[]; note: string };
+type ServiceDimension = { width: string; height: string; quantity?: string };
 type Car = { id: number; plate: string; brand: string; model: string; photo?: string; works: Work[] };
 type Client = { id: number; name: string; phone: string; telegramConnectCode?: string; debt?: number; cars: Car[] };
 type AppointmentStatus = "Запланирована" | "Подтверждена" | "Завершена" | "Отменена";
@@ -135,10 +135,11 @@ function isAreaBasedCategory(category: string) { return category === "Оклей
 function calculateAreaMetrics(category: string, dimensions: ServiceDimension | undefined, settings: StudioSettings) {
   const width = parseDecimal(dimensions?.width);
   const height = parseDecimal(dimensions?.height);
-  const area = Math.round(width * height * 1000000) / 1000000;
+  const quantity = Math.max(1, Math.floor(parseDecimal(dimensions?.quantity || "1")) || 1);
+  const area = Math.round(width * height * quantity * 1000000) / 1000000;
   const filmMaterial = settings.inventory?.find(item => item.id === "protective-film-roll");
   const rate = category === "Оклейка броне плёнкой" ? (filmMaterial?.price ?? settings.filmRate) : category === "Шумовиброизоляция" ? settings.soundRate : 0;
-  return { width, height, area, rate, cost: Math.round(area * rate * 100) / 100 };
+  return { width, height, quantity, area, rate, cost: Math.round(area * rate * 100) / 100 };
 }
 function calculateSelectedExpenses(prices: Record<string, string>, costs: Record<string, string>, dimensions: Record<string, ServiceDimension>, settings: StudioSettings) {
   return Object.keys(prices).reduce((total, key) => {
@@ -529,7 +530,7 @@ export default function Home() {
       const base = parts.join("::");
       const area = calculateAreaMetrics(category, workDimensions[key], studioSettings);
       const areaBased = isAreaBasedCategory(category);
-      return { name: base === "Свой вариант" ? (customServiceNames[category] || base) : base, category, price: parseMoneyInput(value), cost: areaBased ? (category === "Оклейка броне плёнкой" ? 0 : area.cost) : parseMoneyInput(workCosts[key]), ...(areaBased ? { widthM: area.width, heightM: area.height, areaM2: area.area, ratePerM2: area.rate } : {}) };
+      return { name: base === "Свой вариант" ? (customServiceNames[category] || base) : base, category, price: parseMoneyInput(value), cost: areaBased ? (category === "Оклейка броне плёнкой" ? 0 : area.cost) : parseMoneyInput(workCosts[key]), ...(areaBased ? { quantity: area.quantity, widthM: area.width, heightM: area.height, areaM2: area.area, ratePerM2: area.rate } : {}) };
     }).filter(service => service.price > 0);
     if (!selected.length) return;
     if (editingWorkId !== null) {
@@ -630,7 +631,7 @@ export default function Home() {
     return category.items.map(item => {
       const serviceKey = `${category.name}::${item}`;
       const selectedService = Object.prototype.hasOwnProperty.call(prices, serviceKey);
-      const dimension = dimensions[serviceKey] || { width: "", height: "" };
+      const dimension = dimensions[serviceKey] || { width: "", height: "", quantity: "1" };
       const area = calculateAreaMetrics(category.name, dimension, studioSettings);
       return <label className={`service-option ${selectedService ? "selected" : ""} ${areaBased ? "service-option-area" : ""}`} key={serviceKey}>
         <input type="checkbox" checked={selectedService} onChange={e => setPrices((current: Record<string, string>) => { const next = { ...current }; if (e.target.checked) next[serviceKey] = next[serviceKey] || ""; else delete next[serviceKey]; return next; })} />
@@ -640,8 +641,9 @@ export default function Home() {
         <input onClick={e => e.stopPropagation()} value={prices[serviceKey] || ""} onChange={e => setPrices((current: Record<string, string>) => ({ ...current, [serviceKey]: e.target.value }))} placeholder="Цена" inputMode="numeric" />
         <small>₽</small>
         {areaBased ? <>
-          <input className="service-dimension-input" type="text" inputMode="decimal" value={dimension.width} required={selectedService} pattern="[0-9]+([,.][0-9]+)?" title="Введите размер в метрах, например 0,85" onClick={e => e.stopPropagation()} onChange={e => setDimensions((current: Record<string, ServiceDimension>) => ({ ...current, [serviceKey]: { ...(current[serviceKey] || { width: "", height: "" }), width: e.target.value } }))} placeholder="Ширина, м" aria-label={`Ширина в метрах: ${item}`} />
-          <input className="service-dimension-input" type="text" inputMode="decimal" value={dimension.height} required={selectedService} pattern="[0-9]+([,.][0-9]+)?" title="Введите размер в метрах, например 0,85" onClick={e => e.stopPropagation()} onChange={e => setDimensions((current: Record<string, ServiceDimension>) => ({ ...current, [serviceKey]: { ...(current[serviceKey] || { width: "", height: "" }), height: e.target.value } }))} placeholder="Высота, м" aria-label={`Высота в метрах: ${item}`} />
+          <input className="service-dimension-input" type="number" min="1" step="1" inputMode="numeric" value={dimension.quantity || "1"} required={selectedService} onClick={e => e.stopPropagation()} onChange={e => setDimensions((current: Record<string, ServiceDimension>) => ({ ...current, [serviceKey]: { ...(current[serviceKey] || { width: "", height: "", quantity: "1" }), quantity: e.target.value } }))} placeholder="Кол-во, шт." aria-label={`Количество деталей: ${item}`} />
+          <input className="service-dimension-input" type="text" inputMode="decimal" value={dimension.width} required={selectedService} pattern="[0-9]+([,.][0-9]+)?" title="Введите размер в метрах, например 0,85" onClick={e => e.stopPropagation()} onChange={e => setDimensions((current: Record<string, ServiceDimension>) => ({ ...current, [serviceKey]: { ...(current[serviceKey] || { width: "", height: "", quantity: "1" }), width: e.target.value } }))} placeholder="Ширина, м" aria-label={`Ширина в метрах: ${item}`} />
+          <input className="service-dimension-input" type="text" inputMode="decimal" value={dimension.height} required={selectedService} pattern="[0-9]+([,.][0-9]+)?" title="Введите размер в метрах, например 0,85" onClick={e => e.stopPropagation()} onChange={e => setDimensions((current: Record<string, ServiceDimension>) => ({ ...current, [serviceKey]: { ...(current[serviceKey] || { width: "", height: "", quantity: "1" }), height: e.target.value } }))} placeholder="Высота, м" aria-label={`Высота в метрах: ${item}`} />
           <span className="service-area-value">{area.area ? `${area.area.toLocaleString("ru-RU", { maximumFractionDigits: 4 })} м²` : "м²"}</span>
           <strong className="service-area-cost">{money(area.cost)}</strong>
         </> : <>
