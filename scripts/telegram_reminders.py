@@ -280,27 +280,27 @@ def render_work_event(event_type: str, client: dict, car: dict, work: dict, sett
         total += price
         label = f"{category} — {name}" if category else name
         services.append(f"• {label} — {price:,.0f} ₽".replace(",", " "))
-    services_text = "\\n".join(services) or "• Детали уточняются"
+    services_text = "\n".join(services) or "• Детали уточняются"
     total_text = f"{total:,.0f} ₽".replace(",", " ")
     vehicle = " ".join(str(car.get(key) or "") for key in ("brand", "model")).strip()
     plate = str(car.get("plate") or "").strip()
     vehicle_line = " · ".join(part for part in (vehicle, plate) if part)
     if event_type == "ready":
         return (
-            f"🚗 {client.get('name', 'Здравствуйте')}, ваш автомобиль готов!\\n\\n"
-            f"CARSTYLING 31\\n"
-            f"{vehicle_line}\\n\\n"
-            f"Выполненные работы:\\n{services_text}\\n\\n"
-            f"Итого: {total_text}\\n"
+            f"🚗 {client.get('name', 'Здравствуйте')}, ваш автомобиль готов!\n\n"
+            f"CARSTYLING 31\n"
+            f"{vehicle_line}\n\n"
+            f"Выполненные работы:\n{services_text}\n\n"
+            f"Итого: {total_text}\n"
             "Можете согласовать удобное время, чтобы забрать автомобиль."
         )
     review_url = str(settings.get("telegramReviewUrl") or "").strip()
     message = (
-        f"Спасибо, что выбрали CARSTYLING 31, {client.get('name', 'наш клиент')}!\\n\\n"
+        f"Спасибо, что выбрали CARSTYLING 31, {client.get('name', 'наш клиент')}!\n\n"
         f"Надеемся, результат вас радует. Будем благодарны, если вы поделитесь впечатлением о нашей работе."
     )
     if review_url:
-        message += f"\\n\\nОставить отзыв: {review_url}"
+        message += f"\n\nОставить отзыв: {review_url}"
     return message
 
 
