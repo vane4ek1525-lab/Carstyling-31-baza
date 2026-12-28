@@ -3,7 +3,7 @@ import { BarChart3, Boxes, CalendarClock, CheckCircle2, ClipboardCheck, PackageP
 
 type Material = { id: string; name: string; unit: string; stock: number; price: number; minStock: number };
 type ChecklistItem = { title: string; done: boolean };
-type Work = { id: number; date: string; time?: string; status?: string; services: { name: string; category: string; price: number; cost?: number }[]; checklist?: ChecklistItem[]; materials?: { inventoryId: string; name: string; quantity: number; unit: string; unitCost: number }[]; durationMinutes?: number };
+type Work = { id: number; date: string; time?: string; status?: "Запланировано" | "В работе" | "Выполнено" | "Отменено"; services: { name: string; category: string; price: number; cost?: number }[]; checklist?: ChecklistItem[]; materials?: { inventoryId: string; name: string; quantity: number; unit: string; unitCost: number }[]; durationMinutes?: number };
 type Car = { id: number; brand: string; model: string; plate: string; works: Work[] };
 type Client = { id: number; name: string; phone: string; cars: Car[] };
 type Appointment = { id: number; date: string; time: string; clientId: number; status: string };
@@ -118,7 +118,7 @@ export default function StudioManagement({ clients, appointments, settings, onSa
     </>}
     {section==="checklist"&&<>
       <div className="studio-section-title"><ClipboardCheck size={17}/> Контроль выполнения работ</div>
-      {activeWorks.map(record=>{const checklist=record.work.checklist?.length?record.work.checklist:CHECKLIST.map(title=>({title,done:false}));const done=checklist.filter(x=>x.done).length;return <article className="studio-check-card" key={record.work.id}><header><div><strong>{record.client.name} · {record.car.brand} {record.car.model}</strong><small>{formatDate(record.work.date)} · {record.work.status}</small></div><b>{done}/{checklist.length}</b></header><div className="studio-check-progress"><i style={{width:(done/checklist.length*100)+"%"}}/></div>{checklist.map((item,index)=><label key={index}><input type="checkbox" checked={item.done} onChange={e=>updateChecklist(record,index,e.target.checked)}/>{item.title}</label>)}</article>})}
+      {activeWorks.map(record=>{const checklist=record.work.checklist?.length?record.work.checklist:CHECKLIST.map(title=>({title,done:false}));const done=checklist.filter(x=>x.done).length;return <article className="studio-check-card" key={record.work.id}><header><div><strong>{record.client.name} · {record.car.brand} {record.car.model}</strong><small>{formatDate(record.work.date)} · {record.work.status}</small></div><b>{done}/{checklist.length}</b><label className="studio-duration">Минуты работы<input type="number" min="0" step="5" defaultValue={record.work.durationMinutes || ""} onBlur={e=>{const value=Number(e.currentTarget.value);if(value>0&&value!==record.work.durationMinutes)onUpdateWork(record.client.id,record.car.id,record.work.id,{durationMinutes:value});}} placeholder="Длительность"/></label></header><div className="studio-check-progress"><i style={{width:(done/checklist.length*100)+"%"}}/></div>{checklist.map((item,index)=><label key={index}><input type="checkbox" checked={item.done} onChange={e=>updateChecklist(record,index,e.target.checked)}/>{item.title}</label>)}</article>})}
       {!activeWorks.length&&<p className="settings-help">Нет работ со статусом «Запланировано» или «В работе».</p>}
     </>}
     {section==="schedule"&&<>
