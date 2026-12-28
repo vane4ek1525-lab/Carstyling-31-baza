@@ -78,6 +78,7 @@ class ReminderTests(unittest.TestCase):
 
     def test_reminder_includes_category_and_subcategory_for_each_work_service(self):
         data, state = self.make_data()
+        data["appointments"][0]["date"] = "2026-12-29"
         work = data["clients"][0]["cars"][0]["works"][0]
         work["services"] = [
             {"category": "Оклейка броне плёнкой", "name": "Фары", "price": 3000},
