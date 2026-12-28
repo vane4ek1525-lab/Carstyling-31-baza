@@ -556,7 +556,8 @@ export default function Home() {
       nextClients = [newClient, ...clients];
     }
     const work: Work = { id: Date.now() + 2, date: String(f.get("workDate") || todayISO()), time: String(f.get("workTime") || "12:00"), status: String(f.get("status") || "Запланировано") as WorkStatus, services: selected, note: String(f.get("note") || ""), damageMarks: [...damageMarks] };
-    const updated = nextClients.map(client => client.id === clientId ? { ...client, cars: client.cars.map(car => car.id === carId ? { ...car, works: [work, ...car.works] } : car) } : client);
+    let updated = nextClients.map(client => client.id === clientId ? { ...client, cars: client.cars.map(car => car.id === carId ? { ...car, works: [work, ...car.works] } : car) } : client);
+    if (work.status === "Выполнено") { const consumed = consumeProtectiveFilm(work.id, updated); if (!consumed) return; updated = consumed; }
     const calendarItem: Appointment = { id: Date.now() + 3, workId: work.id, date: work.date, time: work.time || "12:00", clientId, carId, service: work.services.map(service => service.name).join(", "), category: work.services.map(service => service.category).join(", "), price: work.services.reduce((sum, service) => sum + service.price, 0), note: work.note, status: work.status === "Выполнено" ? "Завершена" : work.status === "Отменено" ? "Отменена" : work.status === "В работе" ? "Подтверждена" : "Запланирована" };
     persist(updated);
     persistAppointments([...appointments.filter(item => item.workId !== work.id), calendarItem]);
