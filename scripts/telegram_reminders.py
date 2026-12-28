@@ -314,7 +314,29 @@ def appointment_key(appointment: dict) -> str:
     return f"{appointment.get('id')}:{appointment.get('date')}:{appointment.get('time')}"
 
 
-def render_work_event(event_type: str, client: dict, car: dict, work: dict, settings: dict) -> str:
+def select_rotating_text(items: list[str], state: dict, key: str) -> str:
+    """Rotate through every wording before reshuffling, avoiding immediate repeats."""
+    remaining_key = f"remaining_{key}_indices"
+    last_key = f"last_{key}_index"
+    remaining = state.get(remaining_key)
+    if not isinstance(remaining, list) or any(
+        not isinstance(index, int) or index < 0 or index >= len(items)
+        for index in remaining
+    ) or len(set(remaining)) != len(remaining):
+        remaining = []
+    if not remaining:
+        remaining = list(range(len(items)))
+        random.shuffle(remaining)
+        previous = state.get(last_key)
+        if len(remaining) > 1 and remaining[0] == previous:
+            remaining[0], remaining[1] = remaining[1], remaining[0]
+    selected = remaining.pop()
+    state[remaining_key] = remaining
+    state[last_key] = selected
+    return items[selected]
+
+
+def render_work_event(event_type: str, client: dict, car: dict, work: dict, settings: dict, state: dict | None = None) -> str:
     services = []
     total = 0.0
     for service in work.get("services") or []:
@@ -333,9 +355,10 @@ def render_work_event(event_type: str, client: dict, car: dict, work: dict, sett
     plate = str(car.get("plate") or "").strip()
     vehicle_line = " · ".join(part for part in (vehicle, plate) if part)
     if event_type == "ready":
-        intro = random.choice(READY_TEMPLATES).format(name=str(client.get("name") or ""))
-        followup = random.choice(READY_FOLLOWUPS)
-        contact_note = random.choice(READY_CONTACT_LINES)
+        rotation_state = state if state is not None else {}
+        intro = select_rotating_text(READY_TEMPLATES, rotation_state, "ready_intro").format(name=str(client.get("name") or ""))
+        followup = select_rotating_text(READY_FOLLOWUPS, rotation_state, "ready_followup")
+        contact_note = select_rotating_text(READY_CONTACT_LINES, rotation_state, "ready_contact")
         return (
             f"{intro}\n\n"
             f"CARSTYLING 31\n"
@@ -398,7 +421,7 @@ def process_manual_requests(data: dict, state: dict) -> int:
                 continue
             car = next((item for item in client.get("cars", []) if any(str(entry.get("id")) == str(request.get("work_id")) for entry in item.get("works", []))), {})
             try:
-                send_text(connection["chat_id"], render_work_event(event_type, client, car, work, settings))
+                send_text(connection["chat_id"], render_work_event(event_type, client, car, work, settings, state))
             except (urllib.error.URLError, RuntimeError) as error:
                 deliveries[event_key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": str(error)[:300]}
                 remaining.append(request)
