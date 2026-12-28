@@ -41,7 +41,7 @@ export default function StudioManagement({ clients, appointments, settings, onSa
   const [section, setSection] = useState<"overview"|"inventory"|"checklist"|"schedule">("overview");
   const [period, setPeriod] = useState("month");
   const [newName, setNewName] = useState(""); const [newUnit, setNewUnit] = useState("шт.");
-  const [newStock, setNewStock] = useState("0"); const [newPrice, setNewPrice] = useState("0");
+  const [newStock, setNewStock] = useState("0"); const [newPrice, setNewPrice] = useState("0"); const [filmRollPrice, setFilmRollPrice] = useState("");
   const [restock, setRestock] = useState<Record<string,string>>({});
   const [usage, setUsage] = useState<Record<string,{itemId:string;quantity:string}>>({});
   const all: RecordItem[] = useMemo(()=>clients.flatMap(client=>client.cars.flatMap(car=>car.works.map(work=>({client,car,work})))),[clients]);
@@ -75,11 +75,23 @@ export default function StudioManagement({ clients, appointments, settings, onSa
   const ranking=[...serviceRows.values()].sort((a,b)=>(b.revenue-b.cost)-(a.revenue-a.cost));
   const inventory=settings.inventory||[];
   const activeWorks=all.filter(x=>x.work.status==="Запланировано"||x.work.status==="В работе");
+  const manualInventory=inventory.filter(item=>item.id!=="protective-film-roll");
   const checklistWorks=all.filter(x=>x.work.status!=="Отменено");
   const addMaterial=()=>{
     const name=newName.trim(); if(!name) return;
     const item:Material={id:"mat-"+Date.now(),name,unit:newUnit,stock:Math.max(0,Number(newStock)||0),price:Math.max(0,Number(newPrice)||0),minStock:0};
     onSaveSettings({...settings,inventory:[...inventory,item]}); setNewName("");setNewStock("0");setNewPrice("0");
+  };
+  const addFilmRoll=()=>{
+    const rollPrice=Number(filmRollPrice.replace(",","."));
+    if(!Number.isFinite(rollPrice)||rollPrice<=0) return;
+    const rollArea=15*1.52;
+    const existing=inventory.find(item=>item.id==="protective-film-roll");
+    const nextInventory=existing
+      ? inventory.map(item=>item.id===existing.id?{...item,stock:Math.round((item.stock+rollArea)*10000)/10000,price:Math.round(((item.stock*item.price+rollPrice)/(item.stock+rollArea))*10000)/10000}:item)
+      : [...inventory,{id:"protective-film-roll",name:"Защитная плёнка",unit:"м²",stock:rollArea,price:Math.round((rollPrice/rollArea)*10000)/10000,minStock:0}];
+    onSaveSettings({...settings,inventory:nextInventory});
+    setFilmRollPrice("");
   };
   const changeStock=(id:string,delta:number)=>{
     onSaveSettings({...settings,inventory:inventory.map(item=>item.id===id?{...item,stock:Math.max(0,item.stock+delta)}:item)});
@@ -126,11 +138,17 @@ export default function StudioManagement({ clients, appointments, settings, onSa
     </>}
     {section==="inventory"&&<>
       <div className="studio-section-title"><Boxes size={17}/> Остатки материалов</div>
+      <div className="studio-film-roll">
+        <div><strong>Защитная плёнка</strong><small>Рулон 15 м × 1,52 м = 22,8 м². Автосписание при завершении заказа по размерам деталей. Пример: 0,85 × 0,75 = 0,6375 м².</small></div>
+        <input aria-label="Закупочная цена одного рулона защитной плёнки" type="number" min="0.01" step="0.01" value={filmRollPrice} onChange={e=>setFilmRollPrice(e.target.value)} placeholder="Цена рулона, ₽"/>
+        <button className="primary-btn" type="button" disabled={!filmRollPrice||Number(filmRollPrice.replace(",","."))<=0} onClick={addFilmRoll}><PackagePlus size={16}/> Добавить рулон</button>
+        <small>Остаток: {inventory.find(item=>item.id==="protective-film-roll")?.stock.toLocaleString("ru-RU",{maximumFractionDigits:4})||"0"} м²</small>
+      </div>
       <div className="studio-inventory-form"><input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="Название материала"/><select value={newUnit} onChange={e=>setNewUnit(e.target.value)}><option>шт.</option><option>м</option><option>м²</option><option>л</option><option>кг</option><option>уп.</option></select><input type="number" min="0" step="0.01" value={newStock} onChange={e=>setNewStock(e.target.value)} placeholder="Начальный остаток"/><input type="number" min="0" step="0.01" value={newPrice} onChange={e=>setNewPrice(e.target.value)} placeholder="Цена за единицу"/><button className="primary-btn" type="button" onClick={addMaterial}><PackagePlus size={16}/> Добавить</button></div>
-      <div className="studio-material-list">{inventory.map(item=><div key={item.id}><div><strong>{item.name}</strong><small>{money(item.price)} / {item.unit}</small></div><b className={item.stock<=item.minStock?"low-stock":""}>{item.stock} {item.unit}</b><div className="studio-stock-actions"><input aria-label={"Пополнение "+item.name} type="number" min="0" step="0.01" value={restock[item.id]||""} placeholder="Кол-во" onChange={e=>setRestock(v=>({...v,[item.id]:e.target.value}))}/><button type="button" onClick={()=>{const amount=Number(restock[item.id]);if(amount>0){changeStock(item.id,amount);setRestock(v=>({...v,[item.id]:""}));}}}>Пополнить</button></div></div>)}{!inventory.length&&<p className="settings-help">Добавьте плёнку, шумку, химию и расходники. Укажите остаток и закупочную цену.</p>}</div>
+      <div className="studio-material-list">{inventory.map(item=><div key={item.id}><div><strong>{item.name}</strong><small>{money(item.price)} / {item.unit}</small></div><b className={item.stock<=item.minStock?"low-stock":""}>{item.stock} {item.unit}</b>{item.id!=="protective-film-roll"&&<div className="studio-stock-actions"><input aria-label={"Пополнение "+item.name} type="number" min="0" step="0.01" value={restock[item.id]||""} placeholder="Кол-во" onChange={e=>setRestock(v=>({...v,[item.id]:e.target.value}))}/><button type="button" onClick={()=>{const amount=Number(restock[item.id]);if(amount>0){changeStock(item.id,amount);setRestock(v=>({...v,[item.id]:""}));}}}>Пополнить</button></div>}</div>)}{!inventory.length&&<p className="settings-help">Защитную плёнку добавляйте рулонами выше. Остальные материалы, шумку, химию и расходники можно добавлять вручную.</p>}</div>
       <div className="studio-section-title"><PackagePlus size={17}/> Списание в заказ</div>
       <p className="settings-help">Выберите материал и количество у активной работы. Стоимость списания добавится к расходам заказа, остаток уменьшится.</p>
-      {activeWorks.map(record=><div className="studio-usage-row" key={record.work.id}><div><strong>{record.client.name} · {record.car.brand} {record.car.model}</strong><small>{formatDate(record.work.date)} · {record.work.services.map(s=>s.name).join(", ")}</small></div><select value={usage[String(record.work.id)]?.itemId||""} onChange={e=>setUsage(v=>({...v,[String(record.work.id)]:{itemId:e.target.value,quantity:v[String(record.work.id)]?.quantity||""}}))}><option value="">Материал</option>{inventory.map(item=><option key={item.id} value={item.id}>{item.name} · {item.stock} {item.unit}</option>)}</select><input type="number" min="0.01" step="0.01" placeholder="Кол-во" value={usage[String(record.work.id)]?.quantity||""} onChange={e=>setUsage(v=>({...v,[String(record.work.id)]:{itemId:v[String(record.work.id)]?.itemId||"",quantity:e.target.value}}))}/><button type="button" disabled={!usage[String(record.work.id)]?.itemId||!usage[String(record.work.id)]?.quantity} onClick={()=>addUsage(record)}>Списать</button></div>)}
+      {activeWorks.map(record=><div className="studio-usage-row" key={record.work.id}><div><strong>{record.client.name} · {record.car.brand} {record.car.model}</strong><small>{formatDate(record.work.date)} · {record.work.services.map(s=>s.name).join(", ")}</small></div><select value={usage[String(record.work.id)]?.itemId||""} onChange={e=>setUsage(v=>({...v,[String(record.work.id)]:{itemId:e.target.value,quantity:v[String(record.work.id)]?.quantity||""}}))}><option value="">Материал</option>{manualInventory.map(item=><option key={item.id} value={item.id}>{item.name} · {item.stock} {item.unit}</option>)}</select><input type="number" min="0.01" step="0.01" placeholder="Кол-во" value={usage[String(record.work.id)]?.quantity||""} onChange={e=>setUsage(v=>({...v,[String(record.work.id)]:{itemId:v[String(record.work.id)]?.itemId||"",quantity:e.target.value}}))}/><button type="button" disabled={!usage[String(record.work.id)]?.itemId||!usage[String(record.work.id)]?.quantity} onClick={()=>addUsage(record)}>Списать</button></div>)}
       {!activeWorks.length&&<p className="settings-help">Нет активных заказов для списания материалов.</p>}
     </>}
     {section==="checklist"&&<>
