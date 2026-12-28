@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { BarChart3, Boxes, CalendarClock, CheckCircle2, ClipboardCheck, PackagePlus, Users, Wallet } from "lucide-react";
+import { BarChart3, Boxes, CalendarClock, ClipboardCheck, PackagePlus, Users, Wallet } from "lucide-react";
 
 type Material = { id: string; name: string; unit: string; stock: number; price: number; minStock: number };
 type ChecklistItem = { title: string; done: boolean };
@@ -58,7 +58,7 @@ export default function StudioManagement({ clients, appointments, settings, onSa
   }));
   const ranking=[...serviceRows.values()].sort((a,b)=>(b.revenue-b.cost)-(a.revenue-a.cost));
   const inventory=settings.inventory||[];
-  const activeWorks=all.filter(x=>x.work.status==="Запланировано"||x.work.status==="В работе");
+  const activeWorks=all.filter(x=>x.work.status==="Запланировано"||x.work.status==="В работе");\n  const checklistWorks=all.filter(x=>x.work.status!=="Отменено");
   const addMaterial=()=>{
     const name=newName.trim(); if(!name) return;
     const item:Material={id:"mat-"+Date.now(),name,unit:newUnit,stock:Math.max(0,Number(newStock)||0),price:Math.max(0,Number(newPrice)||0),minStock:0};
@@ -83,9 +83,9 @@ export default function StudioManagement({ clients, appointments, settings, onSa
   const slots=useMemo(()=>{
     const result:{date:string;time:string}[]=[];
     for(let d=0;d<7;d++){const date=new Date();date.setDate(date.getDate()+d);const key=dateKey(date);
-      const booked=appointments.filter(a=>a.date===key&&["Запланирована","Подтверждена"].includes(a.status)).map(a=>a.time);
+      const booked=appointments.filter(a=>a.date===key&&["Запланирована","Подтверждена"].includes(a.status)).map(a=>{const [h,mn]=a.time.split(":").map(Number);return h*60+mn;}).filter(Number.isFinite);
       const [sh,sm]=start.split(":").map(Number),[eh,em]=finish.split(":").map(Number);
-      for(let m=sh*60+sm;m+slot<=eh*60+em;m+=slot){const time=String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");if(!booked.includes(time)&&(d>0||time>new Date().toTimeString().slice(0,5)))result.push({date:key,time});}
+      for(let m=sh*60+sm;m+slot<=eh*60+em;m+=slot){const time=String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");if(!booked.some(b=>b<m+slot&&b+slot>m)&&(d>0||time>new Date().toTimeString().slice(0,5)))result.push({date:key,time});}
     } return result.slice(0,16);
   },[appointments,start,finish,slot]);
   return <section className="panel studio-tools">
@@ -104,7 +104,7 @@ export default function StudioManagement({ clients, appointments, settings, onSa
       <div className="studio-periods">{[["day","День"],["week","Неделя"],["month","Месяц"],["year","Год"]].map(([key,label])=><button key={key} className={period===key?"active":""} onClick={()=>setPeriod(key)}>{label}</button>)}</div>
       <div className="studio-kpis finance"><div><span>Выручка</span><strong>{money(revenue)}</strong></div><div><span>Расходы</span><strong>{money(expenses)}</strong></div><div><span>Чистая прибыль</span><strong>{money(profit)}</strong></div><div><span>Средний чек</span><strong>{money(avg)}</strong></div></div>
       <div className="studio-section-title"><BarChart3 size={17}/> Прибыльность услуг за период</div>
-      <div className="studio-service-list">{ranking.map((x,i)=><div key={x.category+"::"+x.name}><span className="studio-rank">{i+1}</span><div><strong>{x.category} — {x.name}</strong><small>{x.count} оказаний{x.minutes? " · "+Math.round(x.minutes/60*10)/10+" ч":""}</small></div><b>{money(x.revenue-x.cost)}</b></div>)}{!ranking.length&&<p className="settings-help">За выбранный период выполненных услуг нет.</p>}</div>
+      <div className="studio-service-list">{ranking.map((x,i)=><div key={x.category+"::"+x.name}><span className="studio-rank">{i+1}</span><div><strong>{x.category} — {x.name}</strong><small>{x.count} оказаний{x.minutes? " · "+Math.round(x.minutes/60*10)/10+" ч · "+money((x.revenue-x.cost)/(x.minutes/60))+"/ч":""}</small></div><b>{money(x.revenue-x.cost)}</b></div>)}{!ranking.length&&<p className="settings-help">За выбранный период выполненных услуг нет.</p>}</div>
       <div className="settings-help">Время по услугам появится, когда для работ будет заполнена длительность. Прибыль считается по завершённым работам.</div>
     </>}
     {section==="inventory"&&<>
@@ -118,15 +118,15 @@ export default function StudioManagement({ clients, appointments, settings, onSa
     </>}
     {section==="checklist"&&<>
       <div className="studio-section-title"><ClipboardCheck size={17}/> Контроль выполнения работ</div>
-      {activeWorks.map(record=>{const checklist=record.work.checklist?.length?record.work.checklist:CHECKLIST.map(title=>({title,done:false}));const done=checklist.filter(x=>x.done).length;return <article className="studio-check-card" key={record.work.id}><header><div><strong>{record.client.name} · {record.car.brand} {record.car.model}</strong><small>{formatDate(record.work.date)} · {record.work.status}</small></div><b>{done}/{checklist.length}</b><label className="studio-duration">Минуты работы<input type="number" min="0" step="5" defaultValue={record.work.durationMinutes || ""} onBlur={e=>{const value=Number(e.currentTarget.value);if(value>0&&value!==record.work.durationMinutes)onUpdateWork(record.client.id,record.car.id,record.work.id,{durationMinutes:value});}} placeholder="Длительность"/></label></header><div className="studio-check-progress"><i style={{width:(done/checklist.length*100)+"%"}}/></div>{checklist.map((item,index)=><label key={index}><input type="checkbox" checked={item.done} onChange={e=>updateChecklist(record,index,e.target.checked)}/>{item.title}</label>)}</article>})}
-      {!activeWorks.length&&<p className="settings-help">Нет работ со статусом «Запланировано» или «В работе».</p>}
+      {checklistWorks.map(record=>{const checklist=record.work.checklist?.length?record.work.checklist:CHECKLIST.map(title=>({title,done:false}));const done=checklist.filter(x=>x.done).length;return <article className="studio-check-card" key={record.work.id}><header><div><strong>{record.client.name} · {record.car.brand} {record.car.model}</strong><small>{formatDate(record.work.date)} · {record.work.status}</small></div><b>{done}/{checklist.length}</b><label className="studio-duration">Минуты работы<input type="number" min="0" step="5" defaultValue={record.work.durationMinutes || ""} onBlur={e=>{const value=Number(e.currentTarget.value);if(value>0&&value!==record.work.durationMinutes)onUpdateWork(record.client.id,record.car.id,record.work.id,{durationMinutes:value});}} placeholder="Длительность"/></label></header><div className="studio-check-progress"><i style={{width:(done/checklist.length*100)+"%"}}/></div>{checklist.map((item,index)=><label key={index}><input type="checkbox" checked={item.done} onChange={e=>updateChecklist(record,index,e.target.checked)}/>{item.title}</label>)}</article>})}
+      {!checklistWorks.length&&<p className="settings-help">Нет работ для контроля.</p>}
     </>}
     {section==="schedule"&&<>
       <div className="studio-section-title"><CalendarClock size={17}/> Свободные окна на ближайшие 7 дней</div>
       <div className="studio-hours"><label>Начало дня<input type="time" value={start} onChange={e=>onSaveSettings({...settings,workdayStart:e.target.value})}/></label><label>Конец дня<input type="time" value={finish} onChange={e=>onSaveSettings({...settings,workdayEnd:e.target.value})}/></label><label>Шаг слотов<select value={slot} onChange={e=>onSaveSettings({...settings,slotMinutes:Number(e.target.value)})}>{[30,60,90,120].map(v=><option key={v} value={v}>{v} мин</option>)}</select></label></div>
       <div className="studio-slots">{slots.map(x=><div key={x.date+x.time}><strong>{formatDate(x.date)}</strong><span>{x.time}</span></div>)}</div>
       {!slots.length&&<p className="settings-help">Свободных окон по текущим настройкам не найдено.</p>}
-      <p className="settings-help">Расчёт пока учитывает занятость по точному времени начала записи и выбранный шаг слотов. Длительность каждой услуги ещё не учитывается.</p>
+      <p className="settings-help">Каждая существующая запись резервирует один выбранный шаг слотов. Точная длительность отдельных услуг пока не учитывается.</p>
     </>}
   </section>;
 }
