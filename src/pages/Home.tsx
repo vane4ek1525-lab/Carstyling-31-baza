@@ -577,7 +577,8 @@ export default function Home() {
     const appointment = appointments.find(item => item.id === appointmentId);
     if (appointment?.workId) {
       const workStatus: WorkStatus = status === "Завершена" ? "Выполнено" : status === "Отменена" ? "Отменено" : status === "Подтверждена" ? "В работе" : "Запланировано";
-      persist(clients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(work => work.id === appointment.workId ? { ...work, status: workStatus } : work) })) })));\n      if (workStatus === "Выполнено") queueCompletedWorkNotifications(appointment.workId);
+      persist(clients.map(client => ({ ...client, cars: client.cars.map(car => ({ ...car, works: car.works.map(work => work.id === appointment.workId ? { ...work, status: workStatus } : work) })) }))));
+      if (workStatus === "Выполнено") queueCompletedWorkNotifications(appointment.workId);
     }
   };
   const deleteWork = (workId: number) => { if (!selectedClient || !selectedCar) return; persist(clients.map(c => c.id === selectedClient.id ? { ...c, cars: c.cars.map(car => car.id === selectedCar.id ? { ...car, works: car.works.filter(w => w.id !== workId) } : car) } : c)); persistAppointments(appointments.filter(item => item.workId !== workId)); };
