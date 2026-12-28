@@ -69,7 +69,8 @@ export default function StudioManagement({ clients, appointments, settings, onSa
   const serviceRows = new Map<string,{name:string;category:string;revenue:number;cost:number;count:number;minutes:number}>();
   selected.forEach(({work})=>work.services.forEach(service=>{
     const key=service.category+"::"+service.name; const row=serviceRows.get(key)||{name:service.name,category:service.category,revenue:0,cost:0,count:0,minutes:0};
-    row.revenue+=service.price||0; row.cost+=service.cost||0; row.count++; row.minutes+=work.durationMinutes ? work.durationMinutes/work.services.length : 0; serviceRows.set(key,row);
+    const materialShare=(work.materials||[]).reduce((sum,item)=>sum+item.quantity*item.unitCost,0)/Math.max(1,work.services.length);
+    row.revenue+=service.price||0; row.cost+=(service.cost||0)+materialShare; row.count++; row.minutes+=work.durationMinutes ? work.durationMinutes/work.services.length : 0; serviceRows.set(key,row);
   }));
   const ranking=[...serviceRows.values()].sort((a,b)=>(b.revenue-b.cost)-(a.revenue-a.cost));
   const inventory=settings.inventory||[];
@@ -121,7 +122,7 @@ export default function StudioManagement({ clients, appointments, settings, onSa
       <div className="studio-kpis finance"><div><span>Выручка</span><strong>{money(revenue)}</strong></div><div><span>Расходы</span><strong>{money(expenses)}</strong></div><div><span>Чистая прибыль</span><strong>{money(profit)}</strong></div><div><span>Средний чек</span><strong>{money(avg)}</strong></div></div><div className="studio-period-compare"><span>К предыдущему периоду:</span><b>Выручка {revenueChange===null?"нет базы":(revenueChange>=0?"+":"")+revenueChange.toFixed(0)+"%"}</b><b>Расходы {expensesChange===null?"нет базы":(expensesChange>=0?"+":"")+expensesChange.toFixed(0)+"%"}</b><b>Прибыль {profitChange===null?"нет базы":(profitChange>=0?"+":"")+profitChange.toFixed(0)+"%"}</b></div>
       <div className="studio-section-title"><BarChart3 size={17}/> Прибыльность услуг за период</div>
       <div className="studio-service-list">{ranking.map((x,i)=><div key={x.category+"::"+x.name}><span className="studio-rank">{i+1}</span><div><strong>{x.category} — {x.name}</strong><small>{x.count} оказаний{x.minutes? " · "+Math.round(x.minutes/60*10)/10+" ч · "+money((x.revenue-x.cost)/(x.minutes/60))+"/ч":""}</small></div><b>{money(x.revenue-x.cost)}</b></div>)}{!ranking.length&&<p className="settings-help">За выбранный период выполненных услуг нет.</p>}</div>
-      <div className="settings-help">Время по услугам появится, когда для работ будет заполнена длительность. Прибыль считается по завершённым работам.</div>
+      <div className="settings-help">Время по услугам появится после заполнения длительности заказа. Если в заказе несколько услуг, время и стоимость материалов распределяются между ними поровну. Прибыль считается по завершённым работам.</div>
     </>}
     {section==="inventory"&&<>
       <div className="studio-section-title"><Boxes size={17}/> Остатки материалов</div>
