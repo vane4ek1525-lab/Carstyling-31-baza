@@ -589,7 +589,7 @@ def send_work_card(chat_id, event_type, client, car, work, settings, state):
         photo=build_notification_card("ready",client,car or {},rows,total,None,"ВАШ АВТОМОБИЛЬ ГОТОВ!")
         caption=(f"{headline}\nCARSTYLING 31\n{client.get('name','клиент')}\n{car.get('brand','')} {car.get('model','')}\n"
                  + "\n".join(f"• {label} — {price}" for label,price in rows)
-                 + f"\nИтого: {total}\n{CONTACT_PHONE}")
+                 + f"\nИтого: {total}\n{CONTACT_PHONE}\nWhatsApp · Telegram\n{select_rotating_text(READY_CONTACT_LINES,state,'ready_contact')}")
         send_photo(chat_id,photo,caption)
 
 def appointment_key(appointment: dict) -> str:
