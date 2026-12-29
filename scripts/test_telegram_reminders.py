@@ -157,7 +157,7 @@ class ReminderTests(unittest.TestCase):
         ]
         delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
         self.assertEqual(delivered, 1)
-        message = send.call_args.args[1]
+        message = send.call_args.args[2]
         self.assertIn("Оклейка броне плёнкой — Фары", message)
         self.assertIn("3 000 ₽", message)
         self.assertIn("Электро — Уст. Магнитолы", message)
