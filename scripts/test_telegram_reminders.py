@@ -67,6 +67,16 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(send.call_args.args[0], 12345)
         self.assertIn("Kia Rio", message)
 
+    def test_appointment_reminder_hides_vehicle_when_no_car_is_linked_and_includes_studio_map(self):
+        data, state = self.make_data()
+        delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
+        self.assertEqual(delivered, 1)
+        message = send.call_args.args[1]
+        self.assertNotIn("Автомобиль:", message)
+        self.assertNotIn("уточняется", message)
+        self.assertIn("ряд № 21, место 12, территория ГСК Северный", message)
+        self.assertTrue(send.call_args.kwargs.get("include_map"))
+
     def test_automatic_send_uses_appointment_details_when_linked_work_is_missing(self):
         data, state = self.make_data()
         data["clients"][0]["cars"][0]["works"] = []
