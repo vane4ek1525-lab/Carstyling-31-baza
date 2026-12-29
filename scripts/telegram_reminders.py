@@ -582,7 +582,7 @@ def send_due_reminders(data: dict, state: dict) -> int:
         try:
             # Appointment details are sufficient for a reminder when its work link is missing.
             car = find_car_for_work(client, appointment.get("workId"))
-            send_ready_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work, car))
+            send_ready_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work, car, state))
         except (urllib.error.URLError, RuntimeError) as error:
             print(f"Could not send reminder for appointment {appointment.get('id')}: {error}", file=sys.stderr)
             deliveries[dedupe_key] = {"status": "failed", "attempted_at": now.isoformat(), "error": str(error)[:300]}
