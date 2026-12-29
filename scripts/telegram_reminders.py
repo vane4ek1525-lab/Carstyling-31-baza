@@ -27,7 +27,7 @@ WHATSAPP_URL = "https://wa.me/79040873995?s=p"
 TELEGRAM_URL = "https://t.me/Vanek31russ"
 STUDIO_ADDRESS = "ряд № 21, место 12, территория ГСК Северный"
 STUDIO_MAP_URL = "https://yandex.ru/maps/org/car_styling_31/42013972607?si=wxdfp2pgcjpbzex02x8aexdmhg"
-STUDIO_REVIEW_URL = "https://yandex.ru/maps/org/car_styling_31/42013972607?si=wxdfp2pgcjpbzex02x8aexdmhg"
+STUDIO_REVIEW_URL = "https://yandex.ru/maps/org/car_styling_31/42013972607/reviews/?add-review=true"
 READY_TEMPLATES = [
     "✨ {name}, финишная прямая пройдена — ваш автомобиль готов к выдаче!",
     "🚘 Отличные новости, {name}: ваш автомобиль уже ждёт возвращения домой!",
