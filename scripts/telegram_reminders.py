@@ -397,9 +397,14 @@ def send_photo(chat_id: int | str, photo: bytes, caption: str = "") -> None:
     keyboard={"inline_keyboard":[[
         {"text":"WhatsApp","url":WHATSAPP_URL},
         {"text":"Telegram","url":TELEGRAM_URL},
-        {"text":"Позвонить","url":"tel:+79040873995"}
+        {"text":"Позвонить","url":TELEGRAM_URL}
     ]]}
+    phone_offset=caption.find(CONTACT_PHONE)
+    caption_entities=[]
+    if phone_offset >= 0:
+        caption_entities=[{"type":"phone_number","offset":len(caption[:phone_offset].encode("utf-16-le"))//2,"length":len(CONTACT_PHONE.encode("utf-16-le"))//2}]
     fields={"chat_id":str(chat_id),"caption":caption[:900],
+            "caption_entities":json.dumps(caption_entities),
             "reply_markup":json.dumps(keyboard,ensure_ascii=False)}
     body=bytearray()
     for key,value in fields.items():
@@ -565,7 +570,14 @@ def send_appointment_card(chat_id, client, car, appointment, work, state):
     headline=select_rotating_text(APPOINTMENT_HEADLINES,state,"appointment_headline")
     rows,total=service_rows(work,appointment)
     photo=build_notification_card("appointment",client,car or {},rows,total,appointment,headline)
-    send_photo(chat_id,photo,f"{headline}\n{client.get('name','клиент')} · {car.get('brand','')} {car.get('model','')}")
+    date_value=str(appointment.get("date") or "")
+    try: date_value=datetime.strptime(date_value,"%Y-%m-%d").strftime("%d.%m.%Y")
+    except ValueError: pass
+    caption=(f"{headline}\n{client.get('name','клиент')}\n{car.get('brand','')} {car.get('model','')}\n"
+             f"{date_value} · {appointment.get('time','')}\n"
+             + "\n".join(f"• {label} — {price}" for label,price in rows)
+             + f"\nИтого: {total}\n{CONTACT_PHONE}")
+    send_photo(chat_id,photo,caption)
 
 
 def send_work_card(chat_id, event_type, client, car, work, settings, state):
@@ -573,7 +585,10 @@ def send_work_card(chat_id, event_type, client, car, work, settings, state):
     if event_type=="ready":
         headline=select_rotating_text(READY_TEMPLATES,state,"ready_intro").format(name=str(client.get("name") or ""))
         photo=build_notification_card("ready",client,car or {},rows,total,None,"ВАШ АВТОМОБИЛЬ ГОТОВ!")
-        send_photo(chat_id,photo,headline)
+        caption=(f"{headline}\n{client.get('name','клиент')}\n{car.get('brand','')} {car.get('model','')}\n"
+                 + "\n".join(f"• {label} — {price}" for label,price in rows)
+                 + f"\nИтого: {total}\n{CONTACT_PHONE}")
+        send_photo(chat_id,photo,caption)
 
 def appointment_key(appointment: dict) -> str:
     return f"{appointment.get('id')}:{appointment.get('date')}:{appointment.get('time')}"
