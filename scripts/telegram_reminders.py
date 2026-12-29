@@ -25,6 +25,8 @@ CONTACT_PHONE = "+79040873995"
 CONTACT_PHONE_DIGITS = "79040873995"
 WHATSAPP_URL = "https://wa.me/79040873995?s=p"
 TELEGRAM_URL = "https://t.me/Vanek31russ"
+STUDIO_ADDRESS = "ряд № 21, место 12, территория ГСК Северный"
+STUDIO_MAP_URL = "https://yandex.ru/maps/org/car_styling_31/42013972607?si=wxdfp2pgcjpbzex02x8aexdmhg"
 READY_TEMPLATES = [
     "✨ {name}, финишная прямая пройдена — ваш автомобиль готов к выдаче!",
     "🚘 Отличные новости, {name}: ваш автомобиль уже ждёт возвращения домой!",
@@ -241,20 +243,21 @@ def send_text(chat_id: int | str, text: str, reply_markup: dict | None = None, e
     telegram("sendMessage", payload)
 
 
-def send_ready_text(chat_id: int | str, text: str) -> None:
-    """Send a ready notice with direct messenger buttons and a tappable phone entity."""
+def send_ready_text(chat_id: int | str, text: str, include_map: bool = False) -> None:
+    """Send a text notice with messenger buttons, and optionally the studio map button."""
     offset = text.find(CONTACT_PHONE)
     entities = []
     if offset >= 0:
         utf16_offset = len(text[:offset].encode("utf-16-le")) // 2
         utf16_length = len(CONTACT_PHONE.encode("utf-16-le")) // 2
         entities.append({"type": "phone_number", "offset": utf16_offset, "length": utf16_length})
-    keyboard = {
-        "inline_keyboard": [[
-            {"text": "WhatsApp", "url": WHATSAPP_URL},
-            {"text": "Telegram", "url": TELEGRAM_URL},
-        ]]
-    }
+    keyboard_rows = [[
+        {"text": "WhatsApp", "url": WHATSAPP_URL},
+        {"text": "Telegram", "url": TELEGRAM_URL},
+    ]]
+    if include_map:
+        keyboard_rows.append([{"text": "📍 Открыть маршрут", "url": STUDIO_MAP_URL}])
+    keyboard = {"inline_keyboard": keyboard_rows}
     send_text(chat_id, text, reply_markup=keyboard, entities=entities)
 
 
@@ -628,11 +631,12 @@ def send_appointment_card(chat_id, client, car, appointment, work, state):
         f"🔧 {services_text}\n\n"
         f"💰 Итого: {total}\n"
         f"Будет удобно оплатить наличными — будем признательны. До встречи!\n\n"
-        f"🚘 Автомобиль: {vehicle or 'уточняется'}\n\n"
-        f"📞 {CONTACT_PHONE}\n"
-        "Мессенджеры — кнопки WhatsApp и Telegram ниже."
+        + (f"🚘 Автомобиль: {vehicle}\n\n" if vehicle else "")
+        + f"📍 Адрес студии: {STUDIO_ADDRESS}\n"
+        + f"📞 {CONTACT_PHONE}\n"
+        + "Мессенджеры — кнопки WhatsApp и Telegram ниже."
     )
-    send_ready_text(chat_id, message)
+    send_ready_text(chat_id, message, include_map=True)
 
 
 def send_work_card(chat_id, event_type, client, car, work, settings, state):
