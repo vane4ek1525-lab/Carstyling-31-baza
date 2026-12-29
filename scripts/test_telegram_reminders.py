@@ -55,6 +55,19 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(delivered, 0)
         send.assert_not_called()
 
+    def test_appointment_reminder_includes_the_car_linked_to_the_work_and_contact_buttons(self):
+        data, state = self.make_data()
+        data["clients"][0]["cars"][0].update({"brand": "Kia", "model": "Rio"})
+        delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
+        self.assertEqual(delivered, 1)
+        message = send.call_args.args[1]
+        self.assertIn("Kia Rio", message)
+        self.assertIn("+79040873995", message)
+        self.assertIn("кнопки WhatsApp и Telegram ниже", message)
+        self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]["url"], reminders.WHATSAPP_URL)
+        self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][1]["url"], reminders.TELEGRAM_URL)
+        self.assertEqual(send.call_args.kwargs["entities"][0]["type"], "phone_number")
+
     def test_automatic_send_uses_appointment_details_when_linked_work_is_missing(self):
         data, state = self.make_data()
         data["clients"][0]["cars"][0]["works"] = []
