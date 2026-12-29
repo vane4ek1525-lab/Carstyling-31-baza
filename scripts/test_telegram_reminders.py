@@ -256,7 +256,7 @@ class ReminderTests(unittest.TestCase):
             )
             for _ in range(len(reminders.APPOINTMENT_HEADLINES) * 2)
         ]
-        headlines = [message.split("\\n", 1)[0].removeprefix("✨ ") for message in messages]
+        headlines = [message.split("\n", 1)[0].removeprefix("✨ ") for message in messages]
         self.assertEqual(len(reminders.APPOINTMENT_HEADLINES), len(set(reminders.APPOINTMENT_HEADLINES)))
         self.assertTrue(all(left != right for left, right in zip(headlines, headlines[1:])))
         self.assertEqual(len(set(headlines)), len(reminders.APPOINTMENT_HEADLINES))
