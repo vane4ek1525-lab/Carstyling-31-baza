@@ -603,28 +603,44 @@ def service_rows(work: dict | None, appointment: dict | None = None) -> tuple[li
 
 
 def send_appointment_card(chat_id, client, car, appointment, work, state):
-    headline=select_rotating_text(APPOINTMENT_HEADLINES,state,"appointment_headline")
-    rows,total=service_rows(work,appointment)
-    photo=build_notification_card("appointment",client,car or {},rows,total,appointment,headline)
-    date_value=str(appointment.get("date") or "")
-    try: date_value=datetime.strptime(date_value,"%Y-%m-%d").strftime("%d.%m.%Y")
-    except ValueError: pass
-    caption=(f"{headline}\nCARSTYLING 31\n{client.get('name','клиент')}\n{car.get('brand','')} {car.get('model','')}\n"
-             f"{date_value} · {appointment.get('time','')}\n"
-             + "\n".join(f"• {label} — {price}" for label,price in rows)
-             + f"\nИтого: {total}\n{CONTACT_PHONE}\nWhatsApp · Telegram\n{select_rotating_text(READY_CONTACT_LINES,state,'ready_contact')}")
-    send_photo(chat_id,photo,caption)
+    """Send the classic text-only appointment reminder with messenger buttons."""
+    headline = select_rotating_text(APPOINTMENT_HEADLINES, state, "appointment_headline")
+    rows, total = service_rows(work, appointment)
+    date_value = str(appointment.get("date") or "")
+    try:
+        date_value = datetime.strptime(date_value, "%Y-%m-%d").strftime("%d.%m.%Y")
+    except ValueError:
+        pass
+    vehicle = " ".join(
+        str((car or {}).get(key) or "").strip()
+        for key in ("brand", "model")
+        if str((car or {}).get(key) or "").strip()
+    )
+    services_text = "\n".join(f"• {label} — {price}" for label, price in rows)
+    name = str(client.get("name") or "клиент")
+    time_value = str(appointment.get("time") or "не указано")
+    message = (
+        f"✨ {headline}\n\n"
+        f"🚘 У вашего автомобиля завтра важный день!\n"
+        f"{name}, напоминаем: ждём вас в CARSTYLING 31.\n\n"
+        f"📅 {date_value} · {time_value}\n"
+        f"🔧 {services_text}\n\n"
+        f"💰 Итого: {total}\n"
+        f"Будет удобно оплатить наличными — будем признательны. До встречи!\n\n"
+        f"🚘 Автомобиль: {vehicle or 'уточняется'}\n\n"
+        f"📞 {CONTACT_PHONE}\n"
+        "Мессенджеры — кнопки WhatsApp и Telegram ниже."
+    )
+    send_ready_text(chat_id, message)
 
 
 def send_work_card(chat_id, event_type, client, car, work, settings, state):
-    rows,total=service_rows(work)
-    if event_type=="ready":
-        headline=select_rotating_text(READY_TEMPLATES,state,"ready_intro").format(name=str(client.get("name") or ""))
-        photo=build_notification_card("ready",client,car or {},rows,total,None,"ВАШ АВТОМОБИЛЬ ГОТОВ!")
-        caption=(f"{headline}\nCARSTYLING 31\n{client.get('name','клиент')}\n{car.get('brand','')} {car.get('model','')}\n"
-                 + "\n".join(f"• {label} — {price}" for label,price in rows)
-                 + f"\nИтого: {total}\n{CONTACT_PHONE}\nWhatsApp · Telegram\n{select_rotating_text(READY_CONTACT_LINES,state,'ready_contact')}")
-        send_photo(chat_id,photo,caption)
+    """Send completed-work notifications as text, never as an image."""
+    if event_type == "ready":
+        send_ready_text(
+            chat_id,
+            render_work_event(event_type, client, car or {}, work, settings, state)
+        )
 
 def appointment_key(appointment: dict) -> str:
     return f"{appointment.get('id')}:{appointment.get('date')}:{appointment.get('time')}"
