@@ -276,7 +276,14 @@ def find_work(client: dict, work_id: object) -> dict | None:
     return None
 
 
-def render_message(template: str, client: dict, appointment: dict, work: dict | None) -> str:
+def find_car_for_work(client: dict, work_id: object) -> dict:
+    for car in client.get("cars", []):
+        if any(str(work.get("id")) == str(work_id) for work in car.get("works", [])):
+            return car
+    return {}
+
+
+def render_message(template: str, client: dict, appointment: dict, work: dict | None, car: dict | None = None) -> str:
     lines = []
     total = 0.0
     for service in (work or {}).get("services") or []:
@@ -306,12 +313,14 @@ def render_message(template: str, client: dict, appointment: dict, work: dict | 
             lines = ["• Детали услуги уточняются"]
             total_text = "не указана"
     date_value = datetime.strptime(str(appointment["date"]), "%Y-%m-%d").strftime("%d.%m.%Y")
+    vehicle = " ".join(str((car or {}).get(key) or "") for key in ("brand", "model")).strip()
     values = {
         "name": str(client.get("name") or "клиент"),
         "date": date_value,
         "time": str(appointment.get("time") or "не указано"),
         "services": "\n".join(lines),
         "total": total_text,
+        "vehicle": vehicle,
     }
     message = re.sub(r"\{(name|date|time|services|total)\}", lambda match: values[match.group(1)], template)
 
@@ -324,6 +333,8 @@ def render_message(template: str, client: dict, appointment: dict, work: dict | 
         required_details.append(f"⏰ Время: {values['time']}")
     if "CARSTYLING 31" not in message:
         required_details.append("📍 CARSTYLING 31")
+    if vehicle and vehicle not in message:
+        required_details.append(f"🚘 Автомобиль: {vehicle}")
     services_text = values["services"]
     if services_text not in message:
         required_details.append(f"🔧 Услуги:\n{services_text}")
@@ -331,6 +342,10 @@ def render_message(template: str, client: dict, appointment: dict, work: dict | 
         required_details.append(f"💰 Итого: {total_text}")
     if required_details:
         message = message.rstrip() + "\n\n" + "\n".join(required_details)
+    if CONTACT_PHONE not in message:
+        message = message.rstrip() + f"\n\n📞 {CONTACT_PHONE}"
+    if "кнопки WhatsApp и Telegram ниже" not in message:
+        message += "\nМессенджеры — кнопки WhatsApp и Telegram ниже."
     return message
 
 
@@ -475,7 +490,8 @@ def process_manual_requests(data: dict, state: dict) -> int:
             deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": "Связанная работа отменена."}
             continue
         try:
-            send_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work))
+            car = find_car_for_work(client, appointment.get("workId"))
+            send_ready_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work, car))
         except (urllib.error.URLError, RuntimeError) as error:
             deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": str(error)[:300]}
             remaining.append(request)
@@ -529,7 +545,8 @@ def send_due_reminders(data: dict, state: dict) -> int:
             continue
         try:
             # Appointment details are sufficient for a reminder when its work link is missing.
-            send_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work))
+            car = find_car_for_work(client, appointment.get("workId"))
+            send_ready_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work, car))
         except (urllib.error.URLError, RuntimeError) as error:
             print(f"Could not send reminder for appointment {appointment.get('id')}: {error}", file=sys.stderr)
             deliveries[dedupe_key] = {"status": "failed", "attempted_at": now.isoformat(), "error": str(error)[:300]}
