@@ -145,7 +145,7 @@ class ReminderTests(unittest.TestCase):
         with patch.object(reminders, "datetime", FrozenDateTime), patch.object(reminders, "send_text") as send:
             delivered = reminders.process_manual_requests(data, state)
         self.assertEqual(delivered, 1)
-        self.assertIn("Спасибо, что выбрали CARSTYLING 31", send.call_args.args[2])
+        self.assertIn("Спасибо, что выбрали CARSTYLING 31", send.call_args.args[1])
         self.assertIn("review:90", state["sent"])
 
     def test_reminder_includes_category_and_subcategory_for_each_work_service(self):
