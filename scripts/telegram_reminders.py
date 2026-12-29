@@ -106,6 +106,40 @@ REMINDER_TEMPLATES = [
 ]
 
 
+
+APPOINTMENT_HEADLINES = [
+    "ВАШ АВТОМОБИЛЬ УЖЕ ЖДЁТ ВСТРЕЧИ С НАМИ!",
+    "ВРЕМЯ ПОДАРИТЬ АВТОМОБИЛЮ НОВЫЙ ВИД!",
+    "МЫ ГОТОВИМСЯ К ВАШЕМУ ПРИЕЗДУ!",
+    "ВАШ ДЕНЬ АВТОМОБИЛЬНОГО ПРЕОБРАЖЕНИЯ БЛИЗКО!",
+    "СКОРО ВСТРЕЧАЕМСЯ В CARSTYLING 31!",
+    "ВАШ АВТОМОБИЛЬ НА ПУТИ К СОВЕРШЕНСТВУ!",
+    "ДО ВСТРЕЧИ ОСТАЛОСЬ СОВСЕМ НЕМНОГО!",
+    "ГОТОВИМ МЕСТО ДЛЯ ВАШЕГО АВТОМОБИЛЯ!",
+    "ПОРА ПОРАДОВАТЬ СВОЙ АВТОМОБИЛЬ!",
+    "CARSTYLING 31 УЖЕ ГОТОВИТСЯ К ВАШЕМУ ПРИЕЗДУ!",
+    "СКОРО НАЧНЁМ ПРЕОБРАЖЕНИЕ ВАШЕГО АВТОМОБИЛЯ!",
+    "ВАШ ВИЗИТ — НАШ СЛЕДУЮЩИЙ БОЛЬШОЙ ПРОЕКТ!",
+    "АВТОМОБИЛЬ ГОТОВИТСЯ К ПЕРЕМЕНАМ!",
+    "ВСТРЕЧА С КАЧЕСТВЕННЫМ ДЕТЕЙЛИНГОМ УЖЕ БЛИЗКО!",
+    "МЫ УЖЕ НАСТРОИЛИСЬ НА РЕЗУЛЬТАТ!",
+    "ВАШ АВТОМОБИЛЬ СКОРО БУДЕТ В ЦЕНТРЕ ВНИМАНИЯ!",
+    "ПЛАНЫ НА ПРЕОБРАЖЕНИЕ УЖЕ В РАСПИСАНИИ!",
+    "ДОБАВИМ ВАШЕМУ АВТОМОБИЛЮ ЕЩЁ БОЛЬШЕ СТИЛЯ!",
+    "ВАС ЖДЁТ ВСТРЕЧА С CARSTYLING 31!",
+    "СКОРО ПРИМЕМ ВАШ АВТОМОБИЛЬ В РАБОТУ!",
+    "ВРЕМЯ ЗАБОТЫ О ДЕТАЛЯХ УЖЕ НАЗНАЧЕНО!",
+    "ВАШ АВТОМОБИЛЬ — СЛЕДУЮЩИЙ В НАШЕМ ПЛАНЕ!",
+    "ГОТОВИМСЯ К ДНЮ КРАСИВЫХ ПЕРЕМЕН!",
+    "ВАША ЗАПИСЬ УЖЕ НА ФИНИШНОЙ ПРЯМОЙ ДО ВСТРЕЧИ!",
+    "СОВСЕМ СКОРО УВИДИМСЯ В СТУДИИ!",
+    "ПРИБЛИЖАЕТСЯ ВАШ ДЕНЬ ДЕТЕЙЛИНГА!",
+    "МЫ УЖЕ ЖДЁМ ВАШ АВТОМОБИЛЬ В ГОСТИ!",
+    "СКОРО ВАШ АВТОМОБИЛЬ ПОПАДЁТ В НАДЁЖНЫЕ РУКИ!",
+    "ВРЕМЯ ОБНОВИТЬ ВПЕЧАТЛЕНИЕ О СВОЁМ АВТОМОБИЛЕ!",
+    "CARSTYLING 31 НАСТРАИВАЕТСЯ НА ВАШ ВИЗИТ!"
+]
+
 def normalize_template_newlines(template: str) -> str:
     """Convert escaped newline markers from stored templates into real line breaks."""
     return template.replace("\\\\n", "\n").replace("\\n", "\n")
@@ -283,7 +317,7 @@ def find_car_for_work(client: dict, work_id: object) -> dict:
     return {}
 
 
-def render_message(template: str, client: dict, appointment: dict, work: dict | None, car: dict | None = None) -> str:
+def render_message(template: str, client: dict, appointment: dict, work: dict | None, car: dict | None = None, state: dict | None = None) -> str:
     lines = []
     total = 0.0
     for service in (work or {}).get("services") or []:
@@ -323,6 +357,8 @@ def render_message(template: str, client: dict, appointment: dict, work: dict | 
         "vehicle": vehicle,
     }
     message = re.sub(r"\{(name|date|time|services|total)\}", lambda match: values[match.group(1)], template)
+    headline = select_rotating_text(APPOINTMENT_HEADLINES, state if state is not None else {}, "appointment_headline")
+    message = f"✨ {headline}\n\n{message}"
 
     # Every reminder must contain the appointment's date, time, studio name,
     # full service list, and total even if a rotated wording omits a field.
@@ -491,7 +527,7 @@ def process_manual_requests(data: dict, state: dict) -> int:
             continue
         try:
             car = find_car_for_work(client, appointment.get("workId"))
-            send_ready_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work, car))
+            send_ready_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work, car, state))
         except (urllib.error.URLError, RuntimeError) as error:
             deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": str(error)[:300]}
             remaining.append(request)
