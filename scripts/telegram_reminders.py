@@ -257,6 +257,164 @@ def send_ready_text(chat_id: int | str, text: str) -> None:
     send_text(chat_id, text, reply_markup=keyboard, entities=entities)
 
 
+
+def find_vehicle_photo(brand: str, model: str) -> bytes | None:
+    """Find a model-specific vehicle photo in Wikimedia Commons; never substitute another model."""
+    query = " ".join(part for part in (brand.strip(), model.strip()) if part)
+    if not query:
+        return None
+    params = urllib.parse.urlencode({
+        "action": "query", "format": "json", "generator": "search",
+        "gsrnamespace": 6, "gsrsearch": f'"{query}" car', "gsrlimit": 12,
+        "prop": "imageinfo", "iiprop": "url", "iiurlwidth": 1200,
+    })
+    request = urllib.request.Request(
+        "https://commons.wikimedia.org/w/api.php?" + params,
+        headers={"User-Agent": "CARSTYLING31-Notifications/1.0 (Telegram visual cards)"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=18) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        pages = list((payload.get("query", {}).get("pages") or {}).values())
+        tokens = [re.sub(r"[^a-z0-9]", "", x.lower()) for x in (brand, model) if x.strip()]
+        for page in pages:
+            title = re.sub(r"[^a-z0-9]", "", page.get("title", "").lower())
+            if not all(token in title for token in tokens):
+                continue
+            info = (page.get("imageinfo") or [{}])[0]
+            image_url = info.get("thumburl") or info.get("url")
+            if not image_url:
+                continue
+            image_request = urllib.request.Request(image_url, headers={"User-Agent": "CARSTYLING31-Notifications/1.0"})
+            with urllib.request.urlopen(image_request, timeout=20) as response:
+                raw = response.read()
+            if raw[:3] == b"\xff\xd8\xff" or raw.startswith(b"\x89PNG") or raw.startswith(b"RIFF"):
+                return raw
+    except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
+        return None
+    return None
+
+
+def build_notification_card(kind: str, client: dict, car: dict, services: list[tuple[str, str]], total_text: str,
+                            appointment: dict | None = None, headline: str = "") -> bytes:
+    """Render a branded CARSTYLING 31 Telegram card. Requires Pillow from requirements-staff-schedule.txt."""
+    from io import BytesIO
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter
+    width, height = 1200, 1500
+    canvas = Image.new("RGB", (width, height), (7, 5, 15))
+    draw = ImageDraw.Draw(canvas)
+    # Neon frame and restrained purple ambient glow.
+    glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.rounded_rectangle((24, 24, width-24, height-24), radius=42, outline=(160, 45, 255, 190), width=7)
+    glow = glow.filter(ImageFilter.GaussianBlur(18))
+    canvas = Image.alpha_composite(canvas.convert("RGBA"), glow)
+    draw = ImageDraw.Draw(canvas)
+    draw.rounded_rectangle((24, 24, width-24, height-24), radius=42, outline=(145, 55, 245), width=3)
+    font_regular = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    font_bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    def font(size, bold=False):
+        path = font_bold if bold else font_regular
+        try: return ImageFont.truetype(path, size)
+        except OSError: return ImageFont.load_default()
+    purple=(196, 75, 255); white=(246, 242, 255); muted=(190, 178, 210)
+    def fit(text, max_width, size, bold=False):
+        f=font(size,bold)
+        while size>20 and draw.textbbox((0,0),text,font=f)[2] > max_width:
+            size-=2; f=font(size,bold)
+        return f
+    brand=str(car.get("brand") or "").strip()
+    model=str(car.get("model") or "").strip()
+    vehicle=" ".join(x for x in (brand,model) if x) or "Автомобиль"
+    name=str(client.get("name") or "Клиент")
+    # Header.
+    draw.text((65,55),"CARSTYLING",font=font(58,True),fill=white)
+    draw.text((475,55),"31",font=font(64,True),fill=purple)
+    draw.text((68,126),"ДЕТЕЙЛИНГ  •  СТАЙЛИНГ  •  ЗАЩИТА",font=font(22,True),fill=muted)
+    title = headline or ("ВАШ АВТОМОБИЛЬ ГОТОВ!" if kind=="ready" else "ЖДЁМ ВАС НА ЗАПИСЬ!")
+    title_font=fit(title,1060,52,True)
+    draw.text((65,190),title,font=title_font,fill=purple)
+    # Model-specific photo; no wrong-model fallback.
+    photo=find_vehicle_photo(brand,model)
+    if photo:
+        try:
+            vehicle_image=Image.open(BytesIO(photo)).convert("RGB")
+            vehicle_image.thumbnail((1060,500))
+            # darken edges slightly for a cohesive card
+            canvas.alpha_composite(vehicle_image.convert("RGBA"),(70,270))
+            draw=ImageDraw.Draw(canvas)
+        except Exception:
+            pass
+    else:
+        draw.rounded_rectangle((70,285,1130,510),radius=24,fill=(20,14,34),outline=(93,40,145),width=2)
+        draw.text((105,360),"CARSTYLING 31",font=font(46,True),fill=purple)
+        draw.text((105,425),vehicle,font=fit(vehicle,900,34,True),fill=white)
+    # Dark overlay under customer/vehicle details for legibility.
+    draw.rounded_rectangle((55,535,1145,690),radius=25,fill=(15,10,27),outline=(80,35,125),width=2)
+    draw.text((85,555),f"Клиент: {name}",font=fit(f"Клиент: {name}",990,31,True),fill=white)
+    draw.text((85,610),f"Автомобиль: {vehicle}",font=fit(f"Автомобиль: {vehicle}",990,29),fill=muted)
+    y=720
+    if appointment:
+        date_value=str(appointment.get("date") or "")
+        try: date_value=datetime.strptime(date_value,"%Y-%m-%d").strftime("%d.%m.%Y")
+        except ValueError: pass
+        draw.text((75,y),f"ЗАПИСЬ: {date_value}  •  {appointment.get('time') or 'время не указано'}",font=font(30,True),fill=purple)
+        y+=65
+    heading="ВЫПОЛНЕННЫЕ РАБОТЫ" if kind=="ready" else "НА КАКИЕ УСЛУГИ ВЫ ЗАПИСАНЫ"
+    draw.rounded_rectangle((55,y,1145,y+62),radius=16,fill=(25,14,42),outline=(104,43,160),width=2)
+    draw.text((80,y+12),heading,font=fit(heading,1000,30,True),fill=purple)
+    y+=82
+    max_lines=5
+    for label,price in services[:max_lines]:
+        line=f"• {label}"
+        draw.text((82,y),line,font=fit(line,790,25),fill=white)
+        draw.text((900,y),price,font=fit(price,205,25,True),fill=white)
+        y+=48
+    if len(services)>max_lines:
+        draw.text((85,y),f"и ещё {len(services)-max_lines} услуг",font=font(23),fill=muted); y+=42
+    y+=12
+    draw.rounded_rectangle((55,y,1145,y+92),radius=20,fill=(20,12,35),outline=(125,45,190),width=2)
+    draw.text((85,y+20),"ИТОГО:",font=font(34,True),fill=white)
+    draw.text((650,y+12),total_text,font=fit(total_text,440,48,True),fill=purple)
+    y+=125
+    # Contact area, with labels matching the linked inline buttons.
+    button_y=min(y,1260)
+    buttons=[("WhatsApp",(15,155,65)),("Telegram",(20,105,205)),(CONTACT_PHONE,(105,25,165))]
+    bx=55
+    for label,color in buttons:
+        draw.rounded_rectangle((bx,button_y,bx+350,button_y+78),radius=18,fill=(18,13,28),outline=color,width=4)
+        draw.text((bx+18,button_y+20),label,font=fit(label,310,25,True),fill=white)
+        bx+=370
+    draw.text((70,1380),"Если не удалось дозвониться — напишите любому менеджеру.",font=fit("Если не удалось дозвониться — напишите любому менеджеру.",1040,21),fill=muted)
+    output=BytesIO()
+    canvas.convert("RGB").save(output,format="JPEG",quality=88,optimize=True)
+    return output.getvalue()
+
+
+def send_photo(chat_id: int | str, photo: bytes, caption: str = "") -> None:
+    """Upload a generated JPEG card with the standard messenger actions."""
+    boundary="----CARSTYLING31Boundary7MA4YWxkTrZu0gW"
+    keyboard={"inline_keyboard":[[
+        {"text":"WhatsApp","url":WHATSAPP_URL},
+        {"text":"Telegram","url":TELEGRAM_URL},
+        {"text":"Позвонить","url":"tel:+79040873995"}
+    ]]}
+    fields={"chat_id":str(chat_id),"caption":caption[:900],
+            "reply_markup":json.dumps(keyboard,ensure_ascii=False)}
+    body=bytearray()
+    for key,value in fields.items():
+        body.extend(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{key}\"\r\n\r\n{value}\r\n".encode())
+    body.extend(f"--{boundary}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"carstyling31.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".encode())
+    body.extend(photo); body.extend(f"\r\n--{boundary}--\r\n".encode())
+    request=urllib.request.Request(
+        f"https://api.telegram.org/bot{BOT_TOKEN}/sendPhoto",data=bytes(body),
+        headers={"Content-Type":f"multipart/form-data; boundary={boundary}"})
+    with urllib.request.urlopen(request,timeout=45) as response:
+        result=json.loads(response.read().decode("utf-8"))
+    if not result.get("ok"):
+        raise RuntimeError(f"Telegram sendPhoto failed: {result}")
+
+
 def all_clients(data: dict) -> list[dict]:
     return [c for c in data.get("clients", []) if isinstance(c, dict)]
 
@@ -385,6 +543,38 @@ def render_message(template: str, client: dict, appointment: dict, work: dict | 
     return message
 
 
+
+def service_rows(work: dict | None, appointment: dict | None = None) -> tuple[list[tuple[str,str]], str]:
+    rows=[]; total=0.0
+    for item in (work or {}).get("services") or []:
+        category=str(item.get("category") or "").strip()
+        name=str(item.get("name") or "Услуга")
+        try: price=float(item.get("price") or 0)
+        except (TypeError,ValueError): price=0.0
+        total+=price
+        rows.append((f"{category} — {name}" if category else name,f"{price:,.0f} ₽".replace(","," ")))
+    if not rows and appointment:
+        name=str(appointment.get("service") or "Детали уточняются")
+        try: total=float(appointment.get("price") or 0)
+        except (TypeError,ValueError): total=0.0
+        rows=[(name,f"{total:,.0f} ₽".replace(","," "))] if appointment.get("service") else [(name,"")]
+    return rows, f"{total:,.0f} ₽".replace(","," ") if rows else "не указана"
+
+
+def send_appointment_card(chat_id, client, car, appointment, work, state):
+    headline=select_rotating_text(APPOINTMENT_HEADLINES,state,"appointment_headline")
+    rows,total=service_rows(work,appointment)
+    photo=build_notification_card("appointment",client,car or {},rows,total,appointment,headline)
+    send_photo(chat_id,photo,f"{headline}\n{client.get('name','клиент')} · {car.get('brand','')} {car.get('model','')}")
+
+
+def send_work_card(chat_id, event_type, client, car, work, settings, state):
+    rows,total=service_rows(work)
+    if event_type=="ready":
+        headline=select_rotating_text(READY_TEMPLATES,state,"ready_intro").format(name=str(client.get("name") or ""))
+        photo=build_notification_card("ready",client,car or {},rows,total,None,"ВАШ АВТОМОБИЛЬ ГОТОВ!")
+        send_photo(chat_id,photo,headline)
+
 def appointment_key(appointment: dict) -> str:
     return f"{appointment.get('id')}:{appointment.get('date')}:{appointment.get('time')}"
 
@@ -495,7 +685,7 @@ def process_manual_requests(data: dict, state: dict) -> int:
                 continue
             car = next((item for item in client.get("cars", []) if any(str(entry.get("id")) == str(request.get("work_id")) for entry in item.get("works", []))), {})
             try:
-                send_ready_text(connection["chat_id"], render_work_event(event_type, client, car, work, settings, state)) if event_type == "ready" else send_text(connection["chat_id"], render_work_event(event_type, client, car, work, settings, state))
+                send_work_card(connection["chat_id"], event_type, client, car, work, settings, state) if event_type == "ready" else send_text(connection["chat_id"], render_work_event(event_type, client, car, work, settings, state))
             except (urllib.error.URLError, RuntimeError) as error:
                 deliveries[event_key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": str(error)[:300]}
                 remaining.append(request)
@@ -527,7 +717,7 @@ def process_manual_requests(data: dict, state: dict) -> int:
             continue
         try:
             car = find_car_for_work(client, appointment.get("workId"))
-            send_ready_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work, car, state))
+            send_appointment_card(connection["chat_id"], client, car, appointment, work, state)
         except (urllib.error.URLError, RuntimeError) as error:
             deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": str(error)[:300]}
             remaining.append(request)
@@ -582,7 +772,7 @@ def send_due_reminders(data: dict, state: dict) -> int:
         try:
             # Appointment details are sufficient for a reminder when its work link is missing.
             car = find_car_for_work(client, appointment.get("workId"))
-            send_ready_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work, car, state))
+            send_appointment_card(connection["chat_id"], client, car, appointment, work, state)
         except (urllib.error.URLError, RuntimeError) as error:
             print(f"Could not send reminder for appointment {appointment.get('id')}: {error}", file=sys.stderr)
             deliveries[dedupe_key] = {"status": "failed", "attempted_at": now.isoformat(), "error": str(error)[:300]}
