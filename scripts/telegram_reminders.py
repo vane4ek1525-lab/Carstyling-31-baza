@@ -628,8 +628,8 @@ def send_appointment_card(chat_id, client, car, appointment, work, state):
         f"🔧 {services_text}\n\n"
         f"💰 Итого: {total}\n"
         f"Будет удобно оплатить наличными — будем признательны. До встречи!\n\n"
-        f"🚘 Автомобиль: {vehicle or 'уточняется'}\n\n"
-        f"📞 {CONTACT_PHONE}\n"
+        + (f"🚘 Автомобиль: {vehicle}\n\n" if vehicle else "")
+        + f"📞 {CONTACT_PHONE}\n"
         "Мессенджеры — кнопки WhatsApp и Telegram ниже."
     )
     send_ready_text(chat_id, message)

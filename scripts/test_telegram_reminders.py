@@ -67,6 +67,23 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(send.call_args.args[0], 12345)
         self.assertIn("Kia Rio", message)
 
+    def test_appointment_card_hides_vehicle_line_when_vehicle_is_missing(self):
+        client = {"name": "Тестовый клиент"}
+        appointment = {"date": "2026-12-30", "time": "12:00"}
+        with patch.object(reminders, "send_ready_text") as send:
+            reminders.send_appointment_card(12345, client, {}, appointment, None, {})
+        message = send.call_args.args[1]
+        self.assertNotIn("Автомобиль:", message)
+        self.assertNotIn("уточняется", message)
+
+    def test_appointment_card_shows_vehicle_when_brand_and_model_are_available(self):
+        client = {"name": "Тестовый клиент"}
+        appointment = {"date": "2026-12-30", "time": "12:00"}
+        car = {"brand": "Mitsubishi", "model": "Lancer 9"}
+        with patch.object(reminders, "send_ready_text") as send:
+            reminders.send_appointment_card(12345, client, car, appointment, None, {})
+        self.assertIn("🚘 Автомобиль: Mitsubishi Lancer 9", send.call_args.args[1])
+
     def test_automatic_send_uses_appointment_details_when_linked_work_is_missing(self):
         data, state = self.make_data()
         data["clients"][0]["cars"][0]["works"] = []
