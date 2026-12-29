@@ -572,7 +572,7 @@ def send_appointment_card(chat_id, client, car, appointment, work, state):
     date_value=str(appointment.get("date") or "")
     try: date_value=datetime.strptime(date_value,"%Y-%m-%d").strftime("%d.%m.%Y")
     except ValueError: pass
-    caption=(f"{headline}\n{client.get('name','клиент')}\n{car.get('brand','')} {car.get('model','')}\n"
+    caption=(f"{headline}\nCARSTYLING 31\n{client.get('name','клиент')}\n{car.get('brand','')} {car.get('model','')}\n"
              f"{date_value} · {appointment.get('time','')}\n"
              + "\n".join(f"• {label} — {price}" for label,price in rows)
              + f"\nИтого: {total}\n{CONTACT_PHONE}")
