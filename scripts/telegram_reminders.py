@@ -396,8 +396,7 @@ def send_photo(chat_id: int | str, photo: bytes, caption: str = "") -> None:
     boundary="----CARSTYLING31Boundary7MA4YWxkTrZu0gW"
     keyboard={"inline_keyboard":[[
         {"text":"WhatsApp","url":WHATSAPP_URL},
-        {"text":"Telegram","url":TELEGRAM_URL},
-        {"text":"Позвонить","url":TELEGRAM_URL}
+        {"text":"Telegram","url":TELEGRAM_URL}
     ]]}
     phone_offset=caption.find(CONTACT_PHONE)
     caption_entities=[]
