@@ -129,6 +129,7 @@ class ReminderTests(unittest.TestCase):
         self.assertTrue(any(message.startswith(prefix) for prefix in ("✨", "🚘", "🏁", "💎", "⚡", "🛠", "🌟", "🚗", "🎯", "🔧", "😎", "📣", "🚀", "💫", "🔝", "🧽", "🏆", "🚦", "📍")) or "финишная прямая" in message)
         self.assertIn("CARSTYLING 31", message)
         self.assertIn("Mitsubishi Lancer 9", message)
+        self.assertIn("📍 Адрес студии: ряд № 21, место 12, территория ГСК Северный", message)
         self.assertIn("Полировка фар", message)
         self.assertIn("3 500 ₽", message)
         self.assertIn("+79040873995", message)

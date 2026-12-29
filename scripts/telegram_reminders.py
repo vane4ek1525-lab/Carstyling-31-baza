@@ -708,6 +708,7 @@ def render_work_event(event_type: str, client: dict, car: dict, work: dict, sett
             f"Выполненные работы:\n{services_text}\n\n"
             f"Итого: {total_text}\n"
             f"{followup}\n\n"
+            f"📍 Адрес студии: {STUDIO_ADDRESS}\n"
             f"📞 {CONTACT_PHONE}\n"
             f"Мессенджеры — кнопки WhatsApp и Telegram ниже.\n\n"
             f"{contact_note}\n\n"
