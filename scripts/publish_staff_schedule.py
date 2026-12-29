@@ -94,15 +94,9 @@ def build_public_schedule(data: dict, today: date | None = None, now: datetime |
             day = date.fromisoformat(str(value))
         except (TypeError, ValueError):
             return False
-        if day < today:
-            return False
-        if day > today or not time_value:
-            return True
-        try:
-            parsed_time = datetime.strptime(str(time_value), "%H:%M").time()
-        except ValueError:
-            return True
-        return datetime.combine(day, parsed_time, tzinfo=MOSCOW) >= now
+        # Keep every appointment dated today, including earlier time slots.
+        # Hide only dates before today; future dates remain visible.
+        return day >= today
 
     def append_record(client: dict, car: dict | None, day: str, time: object, services: list[dict], status: str) -> None:
         if not services:
@@ -135,9 +129,10 @@ def build_public_schedule(data: dict, today: date | None = None, now: datetime |
                 linked_work = next((work for work in candidate_car.get("works", []) if str(work.get("id")) == str(work_id)), None)
                 if linked_work:
                     break
-        if linked_work and linked_work.get("status") in ("Выполнено", "Отменено"):
-            if str(work_id) not in cancelled_work_ids:
-                continue
+        if linked_work and str(linked_work.get("status") or "") not in ("Запланировано", "В работе"):
+            # A linked work item that is completed, cancelled, or otherwise inactive
+            # must not remain in the public upcoming schedule.
+            continue
         services = service_list((linked_work or {}).get("services"))
         if not services:
             service_name = str(appointment.get("service") or "").strip()
