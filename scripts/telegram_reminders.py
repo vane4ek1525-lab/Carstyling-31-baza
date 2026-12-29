@@ -259,39 +259,73 @@ def send_ready_text(chat_id: int | str, text: str) -> None:
 
 
 def find_vehicle_photo(brand: str, model: str) -> bytes | None:
-    """Find a model-specific vehicle photo in Wikimedia Commons; never substitute another model."""
-    query = " ".join(part for part in (brand.strip(), model.strip()) if part)
-    if not query:
+    """Find a Commons photo matching the make and model; tolerate trim wording differences."""
+    brand = brand.strip()
+    model = model.strip()
+    if not brand or not model:
         return None
-    params = urllib.parse.urlencode({
-        "action": "query", "format": "json", "generator": "search",
-        "gsrnamespace": 6, "gsrsearch": f'"{query}" car', "gsrlimit": 12,
-        "prop": "imageinfo", "iiprop": "url", "iiurlwidth": 1200,
-    })
-    request = urllib.request.Request(
-        "https://commons.wikimedia.org/w/api.php?" + params,
-        headers={"User-Agent": "CARSTYLING31-Notifications/1.0 (Telegram visual cards)"}
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=18) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+
+    def normalize(value: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", value.lower())
+
+    brand_tokens = [normalize(token) for token in brand.split() if normalize(token)]
+    model_tokens = [normalize(token) for token in model.split() if normalize(token)]
+    if not brand_tokens or not model_tokens:
+        return None
+
+    # Do not quote the whole phrase: Commons' search engine otherwise misses
+    # many valid filenames such as "2021 BMW M4 Competition.jpg".
+    queries = list(dict.fromkeys((f"{brand} {model}", f"{brand} {model_tokens[0]} car")))
+    candidates = []
+    for query in queries:
+        params = urllib.parse.urlencode({
+            "action": "query", "format": "json", "generator": "search",
+            "gsrnamespace": 6, "gsrsearch": query, "gsrlimit": 30,
+            "prop": "imageinfo|categories", "iiprop": "url",
+            "iiurlwidth": 1200, "cllimit": 30,
+        })
+        request = urllib.request.Request(
+            "https://commons.wikimedia.org/w/api.php?" + params,
+            headers={"User-Agent": "CARSTYLING31-Notifications/1.1 (Telegram vehicle photo cards)"}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=18) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, ValueError):
+            continue
+
         pages = list((payload.get("query", {}).get("pages") or {}).values())
-        tokens = [re.sub(r"[^a-z0-9]", "", x.lower()) for x in (brand, model) if x.strip()]
         for page in pages:
-            title = re.sub(r"[^a-z0-9]", "", page.get("title", "").lower())
-            if not all(token in title for token in tokens):
+            title = normalize(page.get("title", ""))
+            categories = " ".join(
+                str(category.get("title", "")) for category in page.get("categories", [])
+            )
+            category_text = normalize(categories)
+            if not all(token in title or token in category_text for token in brand_tokens):
+                continue
+            # The first model token is the model identifier (e.g. M4); trim
+            # names such as Competition may be present in the title or category.
+            if not any(token in title or token in category_text for token in model_tokens):
                 continue
             info = (page.get("imageinfo") or [{}])[0]
             image_url = info.get("thumburl") or info.get("url")
             if not image_url:
                 continue
-            image_request = urllib.request.Request(image_url, headers={"User-Agent": "CARSTYLING31-Notifications/1.0"})
+            title_has_all = all(token in title or token in category_text for token in model_tokens)
+            score = (100 if title_has_all else 0) + (20 if all(token in title for token in brand_tokens) else 0)
+            candidates.append((score, image_url))
+
+    for _, image_url in sorted(candidates, key=lambda item: item[0], reverse=True):
+        try:
+            image_request = urllib.request.Request(
+                image_url, headers={"User-Agent": "CARSTYLING31-Notifications/1.1"}
+            )
             with urllib.request.urlopen(image_request, timeout=20) as response:
                 raw = response.read()
-            if raw[:3] == b"\xff\xd8\xff" or raw.startswith(b"\x89PNG") or raw.startswith(b"RIFF"):
+            if raw[:3] == b"\\xff\\xd8\\xff" or raw.startswith(b"\\x89PNG") or raw.startswith(b"RIFF"):
                 return raw
-    except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
-        return None
+        except (urllib.error.URLError, TimeoutError):
+            continue
     return None
 
 
