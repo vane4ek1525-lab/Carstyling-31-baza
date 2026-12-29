@@ -559,6 +559,9 @@ def service_rows(work: dict | None, appointment: dict | None = None) -> tuple[li
         rows.append((f"{category} — {name}" if category else name,f"{price:,.0f} ₽".replace(","," ")))
     if not rows and appointment:
         name=str(appointment.get("service") or "Детали уточняются")
+        category=str(appointment.get("category") or "").strip()
+        if category:
+            name=f"{category} — {name}"
         try: total=float(appointment.get("price") or 0)
         except (TypeError,ValueError): total=0.0
         rows=[(name,f"{total:,.0f} ₽".replace(","," "))] if appointment.get("service") else [(name,"")]
@@ -575,7 +578,7 @@ def send_appointment_card(chat_id, client, car, appointment, work, state):
     caption=(f"{headline}\nCARSTYLING 31\n{client.get('name','клиент')}\n{car.get('brand','')} {car.get('model','')}\n"
              f"{date_value} · {appointment.get('time','')}\n"
              + "\n".join(f"• {label} — {price}" for label,price in rows)
-             + f"\nИтого: {total}\n{CONTACT_PHONE}")
+             + f"\nИтого: {total}\n{CONTACT_PHONE}\nWhatsApp · Telegram\n{select_rotating_text(READY_CONTACT_LINES,state,'ready_contact')}")
     send_photo(chat_id,photo,caption)
 
 
@@ -584,7 +587,7 @@ def send_work_card(chat_id, event_type, client, car, work, settings, state):
     if event_type=="ready":
         headline=select_rotating_text(READY_TEMPLATES,state,"ready_intro").format(name=str(client.get("name") or ""))
         photo=build_notification_card("ready",client,car or {},rows,total,None,"ВАШ АВТОМОБИЛЬ ГОТОВ!")
-        caption=(f"{headline}\n{client.get('name','клиент')}\n{car.get('brand','')} {car.get('model','')}\n"
+        caption=(f"{headline}\nCARSTYLING 31\n{client.get('name','клиент')}\n{car.get('brand','')} {car.get('model','')}\n"
                  + "\n".join(f"• {label} — {price}" for label,price in rows)
                  + f"\nИтого: {total}\n{CONTACT_PHONE}")
         send_photo(chat_id,photo,caption)
