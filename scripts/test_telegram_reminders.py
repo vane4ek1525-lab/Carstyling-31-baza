@@ -240,6 +240,29 @@ class ReminderTests(unittest.TestCase):
         self.assertIn("12:00", message)
         self.assertIn("CARSTYLING 31", message)
 
+
+    def test_appointment_headlines_rotate_without_immediate_repeats(self):
+        client = {"name": "Тестовый клиент"}
+        appointment = {"date": "2026-12-29", "time": "12:00"}
+        state = {}
+        messages = [
+            reminders.render_message(
+                "Запись {date} в {time}: {services}. Итого {total}",
+                client,
+                appointment,
+                None,
+                {"brand": "Kia", "model": "Rio"},
+                state,
+            )
+            for _ in range(len(reminders.APPOINTMENT_HEADLINES) * 2)
+        ]
+        headlines = [message.split("\\n", 1)[0].removeprefix("✨ ") for message in messages]
+        self.assertEqual(len(reminders.APPOINTMENT_HEADLINES), len(set(reminders.APPOINTMENT_HEADLINES)))
+        self.assertTrue(all(left != right for left, right in zip(headlines, headlines[1:])))
+        self.assertEqual(len(set(headlines)), len(reminders.APPOINTMENT_HEADLINES))
+        self.assertIn("Kia Rio", messages[0])
+
+
     def test_custom_template_is_preserved(self):
         custom = "Персональное сообщение для {name}: {date} {time}"
         state = {}
