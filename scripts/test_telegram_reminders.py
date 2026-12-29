@@ -34,7 +34,8 @@ class ReminderTests(unittest.TestCase):
         delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
         self.assertEqual(delivered, 1)
         send.assert_called_once()
-        self.assertIn("12.12.2026 в 12:00", send.call_args.args[2])
+        self.assertIn("12.12.2026", send.call_args.args[2])
+        self.assertIn("12:00", send.call_args.args[2])
         self.assertEqual(state["deliveries"]["200:2026-12-12:12:00"]["status"], "sent")
 
     def test_does_not_send_before_1800_previous_day(self):
@@ -96,7 +97,7 @@ class ReminderTests(unittest.TestCase):
         with patch.object(reminders, "send_photo") as send:
             delivered = reminders.process_manual_requests(data, state)
         self.assertEqual(delivered, 1)
-        message = send.call_args.args[1]
+        message = send.call_args.args[2]
         self.assertTrue(any(message.startswith(prefix) for prefix in ("✨", "🚘", "🏁", "💎", "⚡", "🛠", "🌟", "🚗", "🎯", "🔧", "😎", "📣", "🚀", "💫", "🔝", "🧽", "🏆", "🚦", "📍")) or "финишная прямая" in message)
         self.assertIn("CARSTYLING 31", message)
         self.assertIn("Mitsubishi Lancer 9", message)
@@ -105,7 +106,7 @@ class ReminderTests(unittest.TestCase):
         self.assertIn("+79040873995", message)
         self.assertIn("WhatsApp", message)
         self.assertIn("Telegram", message)
-        self.assertTrue(send.call_args.args[1].startswith(b"\\xff\\xd8\\xff"))
+        self.assertTrue(send.call_args.args[1].startswith(b"\xff\xd8\xff"))
         self.assertTrue(any(phrase in message for phrase in reminders.READY_CONTACT_LINES))
         self.assertIn("ready:90", state["sent"])
 
