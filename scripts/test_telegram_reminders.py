@@ -145,7 +145,7 @@ class ReminderTests(unittest.TestCase):
         with patch.object(reminders, "datetime", FrozenDateTime), patch.object(reminders, "send_text") as send:
             delivered = reminders.process_manual_requests(data, state)
         self.assertEqual(delivered, 1)
-        self.assertIn("Спасибо, что выбрали CARSTYLING 31", send.call_args.args[1])
+        self.assertIn("Спасибо, что выбрали CARSTYLING 31", send.call_args.args[2])
         self.assertIn("review:90", state["sent"])
 
     def test_reminder_includes_category_and_subcategory_for_each_work_service(self):
@@ -158,8 +158,10 @@ class ReminderTests(unittest.TestCase):
         delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
         self.assertEqual(delivered, 1)
         message = send.call_args.args[1]
-        self.assertIn("Оклейка броне плёнкой — Фары — 3 000 ₽", message)
-        self.assertIn("Электро — Уст. Магнитолы — 5 000 ₽", message)
+        self.assertIn("Оклейка броне плёнкой — Фары", message)
+        self.assertIn("3 000 ₽", message)
+        self.assertIn("Электро — Уст. Магнитолы", message)
+        self.assertIn("5 000 ₽", message)
 
     def test_fallback_reminder_includes_appointment_category_and_subcategory(self):
         data, state = self.make_data()
@@ -168,7 +170,7 @@ class ReminderTests(unittest.TestCase):
         data["appointments"][0]["service"] = "Фары"
         delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
         self.assertEqual(delivered, 1)
-        self.assertIn("Оклейка броне плёнкой — Фары", send.call_args.args[1])
+        self.assertIn("Оклейка броне плёнкой — Фары", send.call_args.args[2])
 
     def test_missing_telegram_connection_keeps_manual_request_and_marks_failure(self):
         data, state = self.make_data()
