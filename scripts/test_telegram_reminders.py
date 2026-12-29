@@ -98,6 +98,15 @@ class ReminderTests(unittest.TestCase):
         send.assert_called_once()
         self.assertEqual(send.call_args.args[0], 12345)
 
+    def test_appointment_sender_adds_yandex_map_button_without_removing_messengers(self):
+        with patch.object(reminders, "send_text") as send:
+            reminders.send_ready_text(12345, "Тестовое уведомление", include_map=True)
+        keyboard = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+        self.assertEqual(keyboard[0][0]["url"], reminders.WHATSAPP_URL)
+        self.assertEqual(keyboard[0][1]["url"], reminders.TELEGRAM_URL)
+        self.assertEqual(keyboard[1][0]["text"], "📍 Открыть маршрут")
+        self.assertEqual(keyboard[1][0]["url"], reminders.STUDIO_MAP_URL)
+
     def test_vehicle_ready_event_is_sent_for_completed_work(self):
         data, state = self.make_data()
         work = data["clients"][0]["cars"][0]["works"][0]
