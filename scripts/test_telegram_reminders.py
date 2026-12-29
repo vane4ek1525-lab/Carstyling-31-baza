@@ -25,7 +25,7 @@ class ReminderTests(unittest.TestCase):
 
     def run_at(self, data, state, local_time):
         FrozenDateTime.current = RealDateTime.fromisoformat(local_time).replace(tzinfo=reminders.MOSCOW)
-        with patch.object(reminders, "datetime", FrozenDateTime), patch.object(reminders, "send_photo") as send:
+        with patch.object(reminders, "datetime", FrozenDateTime), patch.object(reminders, "send_ready_text") as send:
             delivered = reminders.send_due_reminders(data, state)
         return delivered, send
 
@@ -34,8 +34,8 @@ class ReminderTests(unittest.TestCase):
         delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
         self.assertEqual(delivered, 1)
         send.assert_called_once()
-        self.assertIn("12.12.2026", send.call_args.args[2])
-        self.assertIn("12:00", send.call_args.args[2])
+        self.assertIn("12.12.2026", send.call_args.args[1])
+        self.assertIn("12:00", send.call_args.args[1])
         self.assertEqual(state["deliveries"]["200:2026-12-12:12:00"]["status"], "sent")
 
     def test_does_not_send_before_1800_previous_day(self):
@@ -61,10 +61,10 @@ class ReminderTests(unittest.TestCase):
         data["clients"][0]["cars"][0].update({"brand": "Kia", "model": "Rio"})
         delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
         self.assertEqual(delivered, 1)
-        message = send.call_args.args[2]
+        message = send.call_args.args[1]
         self.assertIn("Kia Rio", message)
         self.assertIn("+79040873995", message)
-        self.assertTrue(send.call_args.args[1].startswith(b"\xff\xd8\xff"))
+        self.assertEqual(send.call_args.args[0], 12345)
         self.assertIn("Kia Rio", message)
 
     def test_automatic_send_uses_appointment_details_when_linked_work_is_missing(self):
@@ -73,14 +73,14 @@ class ReminderTests(unittest.TestCase):
         delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
         self.assertEqual(delivered, 1)
         send.assert_called_once()
-        self.assertIn("Полировка фар", send.call_args.args[2])
-        self.assertIn("3 500 ₽", send.call_args.args[2])
+        self.assertIn("Полировка фар", send.call_args.args[1])
+        self.assertIn("3 500 ₽", send.call_args.args[1])
 
     def test_manual_send_succeeds_even_if_automatic_reminders_are_disabled(self):
         data, state = self.make_data()
         data["studioSettings"]["telegramEnabled"] = False
         state["manualQueue"] = [{"request_id": "req-1", "appointment_id": 200}]
-        with patch.object(reminders, "send_photo") as send:
+        with patch.object(reminders, "send_ready_text") as send:
             delivered = reminders.process_manual_requests(data, state)
         self.assertEqual(delivered, 1)
         self.assertEqual(state["manualQueue"], [])
@@ -94,10 +94,10 @@ class ReminderTests(unittest.TestCase):
         work["status"] = "Выполнено"
         data["clients"][0]["cars"][0].update({"brand": "Mitsubishi", "model": "Lancer 9", "plate": "А123ВС31"})
         state["manualQueue"] = [{"request_id": "ready-1", "event_type": "ready", "client_id": 5, "work_id": 90}]
-        with patch.object(reminders, "send_photo") as send:
+        with patch.object(reminders, "send_ready_text") as send:
             delivered = reminders.process_manual_requests(data, state)
         self.assertEqual(delivered, 1)
-        message = send.call_args.args[2]
+        message = send.call_args.args[1]
         self.assertTrue(any(message.startswith(prefix) for prefix in ("✨", "🚘", "🏁", "💎", "⚡", "🛠", "🌟", "🚗", "🎯", "🔧", "😎", "📣", "🚀", "💫", "🔝", "🧽", "🏆", "🚦", "📍")) or "финишная прямая" in message)
         self.assertIn("CARSTYLING 31", message)
         self.assertIn("Mitsubishi Lancer 9", message)
@@ -106,7 +106,7 @@ class ReminderTests(unittest.TestCase):
         self.assertIn("+79040873995", message)
         self.assertIn("WhatsApp", message)
         self.assertIn("Telegram", message)
-        self.assertTrue(send.call_args.args[1].startswith(b"\xff\xd8\xff"))
+        self.assertEqual(send.call_args.args[0], 12345)
         self.assertTrue(any(phrase in message for phrase in reminders.READY_CONTACT_LINES))
         self.assertIn("ready:90", state["sent"])
 
@@ -157,7 +157,7 @@ class ReminderTests(unittest.TestCase):
         ]
         delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
         self.assertEqual(delivered, 1)
-        message = send.call_args.args[2]
+        message = send.call_args.args[1]
         self.assertIn("Оклейка броне плёнкой — Фары", message)
         self.assertIn("3 000 ₽", message)
         self.assertIn("Электро — Уст. Магнитолы", message)
@@ -170,7 +170,7 @@ class ReminderTests(unittest.TestCase):
         data["appointments"][0]["service"] = "Фары"
         delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
         self.assertEqual(delivered, 1)
-        self.assertIn("Оклейка броне плёнкой — Фары", send.call_args.args[2])
+        self.assertIn("Оклейка броне плёнкой — Фары", send.call_args.args[1])
 
     def test_missing_telegram_connection_keeps_manual_request_and_marks_failure(self):
         data, state = self.make_data()
