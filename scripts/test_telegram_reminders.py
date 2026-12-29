@@ -107,6 +107,15 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(keyboard[1][0]["text"], "📍 Открыть маршрут")
         self.assertEqual(keyboard[1][0]["url"], reminders.STUDIO_MAP_URL)
 
+    def test_ready_sender_adds_yandex_review_button_without_removing_messenger_buttons(self):
+        with patch.object(reminders, "send_text") as send:
+            reminders.send_ready_text(12345, "Готово!", include_review=True)
+        keyboard = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+        self.assertEqual(keyboard[0][0]["url"], reminders.WHATSAPP_URL)
+        self.assertEqual(keyboard[0][1]["url"], reminders.TELEGRAM_URL)
+        self.assertEqual(keyboard[1][0]["text"], "⭐ Оставить отзыв на Яндекс Картах")
+        self.assertEqual(keyboard[1][0]["url"], reminders.STUDIO_REVIEW_URL)
+
     def test_vehicle_ready_event_is_sent_for_completed_work(self):
         data, state = self.make_data()
         work = data["clients"][0]["cars"][0]["works"][0]
@@ -126,7 +135,10 @@ class ReminderTests(unittest.TestCase):
         self.assertIn("WhatsApp", message)
         self.assertIn("Telegram", message)
         self.assertEqual(send.call_args.args[0], 12345)
+        self.assertTrue(send.call_args.kwargs.get("include_review"))
         self.assertTrue(any(phrase in message for phrase in reminders.READY_CONTACT_LINES))
+        self.assertIn("Если вам понравился результат", message)
+        self.assertIn("Яндекс Картах", message)
         self.assertIn("ready:90", state["sent"])
 
 
