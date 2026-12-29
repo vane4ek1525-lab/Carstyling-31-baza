@@ -60,10 +60,10 @@ class ReminderTests(unittest.TestCase):
         data["clients"][0]["cars"][0].update({"brand": "Kia", "model": "Rio"})
         delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
         self.assertEqual(delivered, 1)
-        message = send.call_args.args[1]
+        message = send.call_args.args[2]
         self.assertIn("Kia Rio", message)
         self.assertIn("+79040873995", message)
-        self.assertTrue(send.call_args.args[1].startswith(b"\\xff\\xd8\\xff"))
+        self.assertTrue(send.call_args.args[1].startswith(b"\xff\xd8\xff"))
         self.assertIn("Kia Rio", message)
 
     def test_automatic_send_uses_appointment_details_when_linked_work_is_missing(self):
@@ -72,8 +72,8 @@ class ReminderTests(unittest.TestCase):
         delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
         self.assertEqual(delivered, 1)
         send.assert_called_once()
-        self.assertIn("Полировка фар", send.call_args.args[1])
-        self.assertIn("3 500 ₽", send.call_args.args[1])
+        self.assertIn("Полировка фар", send.call_args.args[2])
+        self.assertIn("3 500 ₽", send.call_args.args[2])
 
     def test_manual_send_succeeds_even_if_automatic_reminders_are_disabled(self):
         data, state = self.make_data()
