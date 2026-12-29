@@ -64,7 +64,7 @@ class StaffScheduleTests(unittest.TestCase):
         with self.assertRaises(Exception):
             decrypt_public_payload(envelope, "cd" * 32)
 
-    def test_excludes_same_day_records_that_have_already_started(self):
+    def test_includes_all_same_day_records_even_when_their_time_has_passed(self):
         data = json.loads(json.dumps(self.data))
         data["appointments"].extend([
             {"id": 203, "date": "2026-12-27", "time": "14:00", "clientId": 1, "carId": 11,
@@ -74,8 +74,19 @@ class StaffScheduleTests(unittest.TestCase):
         ])
         now = datetime(2026, 12, 27, 15, 0, tzinfo=ZoneInfo("Europe/Moscow"))
         result = build_public_schedule(data, date(2026, 12, 27), now)
-        self.assertNotIn("Прошедшая работа", str(result))
+        self.assertIn("Прошедшая работа", str(result))
         self.assertIn("Будущая работа", str(result))
+
+    def test_completed_or_cancelled_linked_work_is_hidden(self):
+        data = json.loads(json.dumps(self.data))
+        data["clients"][0]["cars"][0]["works"][0]["status"] = "Выполнено"
+        data["appointments"][2]["status"] = "Запланирована"
+        data["appointments"][2]["workId"] = 102
+        result = build_public_schedule(data, date(2026, 12, 27))
+        serialized = str(result)
+        self.assertNotIn("Фары", serialized)
+        self.assertNotIn("Полировка", serialized)
+        self.assertEqual(len(result["appointments"]), 1)
 
     def test_check_changed_handles_disabled_link_without_existing_feed(self):
         with tempfile.TemporaryDirectory() as directory:
