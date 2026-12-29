@@ -67,6 +67,16 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(send.call_args.args[0], 12345)
         self.assertIn("Kia Rio", message)
 
+    def test_appointment_reminder_hides_vehicle_when_no_car_is_linked_and_includes_studio_map(self):
+        data, state = self.make_data()
+        delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
+        self.assertEqual(delivered, 1)
+        message = send.call_args.args[1]
+        self.assertNotIn("Автомобиль:", message)
+        self.assertNotIn("уточняется", message)
+        self.assertIn("ряд № 21, место 12, территория ГСК Северный", message)
+        self.assertTrue(send.call_args.kwargs.get("include_map"))
+
     def test_automatic_send_uses_appointment_details_when_linked_work_is_missing(self):
         data, state = self.make_data()
         data["clients"][0]["cars"][0]["works"] = []
@@ -87,6 +97,15 @@ class ReminderTests(unittest.TestCase):
         self.assertIn("200:2026-12-12:12:00", state["sent"])
         send.assert_called_once()
         self.assertEqual(send.call_args.args[0], 12345)
+
+    def test_appointment_sender_adds_yandex_map_button_without_removing_messengers(self):
+        with patch.object(reminders, "send_text") as send:
+            reminders.send_ready_text(12345, "Тестовое уведомление", include_map=True)
+        keyboard = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+        self.assertEqual(keyboard[0][0]["url"], reminders.WHATSAPP_URL)
+        self.assertEqual(keyboard[0][1]["url"], reminders.TELEGRAM_URL)
+        self.assertEqual(keyboard[1][0]["text"], "📍 Открыть маршрут")
+        self.assertEqual(keyboard[1][0]["url"], reminders.STUDIO_MAP_URL)
 
     def test_vehicle_ready_event_is_sent_for_completed_work(self):
         data, state = self.make_data()
