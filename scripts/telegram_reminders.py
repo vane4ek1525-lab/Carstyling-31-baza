@@ -170,8 +170,9 @@ def select_message_template(settings: dict, state: dict) -> str:
         remaining = list(range(len(REMINDER_TEMPLATES)))
         random.shuffle(remaining)
         previous = state.get("lastReminderTemplateIndex")
-        if len(remaining) > 1 and remaining[0] == previous:
-            remaining[0], remaining[1] = remaining[1], remaining[0]
+        if len(remaining) > 1 and remaining[-1] == previous:
+            # The next selection uses pop(), so protect the end of the shuffled list.
+            remaining[-1], remaining[-2] = remaining[-2], remaining[-1]
     selected = remaining.pop()
     state["remainingReminderTemplateIndices"] = remaining
     state["lastReminderTemplateIndex"] = selected
@@ -660,8 +661,9 @@ def select_rotating_text(items: list[str], state: dict, key: str) -> str:
         remaining = list(range(len(items)))
         random.shuffle(remaining)
         previous = state.get(last_key)
-        if len(remaining) > 1 and remaining[0] == previous:
-            remaining[0], remaining[1] = remaining[1], remaining[0]
+        if len(remaining) > 1 and remaining[-1] == previous:
+            # The next selection uses pop(), so protect the end of the shuffled list.
+            remaining[-1], remaining[-2] = remaining[-2], remaining[-1]
     selected = remaining.pop()
     state[remaining_key] = remaining
     state[last_key] = selected
