@@ -322,7 +322,7 @@ def find_vehicle_photo(brand: str, model: str) -> bytes | None:
             )
             with urllib.request.urlopen(image_request, timeout=20) as response:
                 raw = response.read()
-            if raw[:3] == b"\\xff\\xd8\\xff" or raw.startswith(b"\\x89PNG") or raw.startswith(b"RIFF"):
+            if raw.startswith(bytes.fromhex("ffd8ff")) or raw.startswith(bytes.fromhex("89504e47")) or raw.startswith(b"RIFF"):
                 return raw
         except (urllib.error.URLError, TimeoutError):
             continue
