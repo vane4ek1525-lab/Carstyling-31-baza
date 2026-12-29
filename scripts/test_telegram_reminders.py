@@ -55,6 +55,19 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(delivered, 0)
         send.assert_not_called()
 
+    def test_appointment_reminder_includes_the_car_linked_to_the_work_and_contact_buttons(self):
+        data, state = self.make_data()
+        data["clients"][0]["cars"][0].update({"brand": "Kia", "model": "Rio"})
+        delivered, send = self.run_at(data, state, "2026-12-11T18:00:00")
+        self.assertEqual(delivered, 1)
+        message = send.call_args.args[1]
+        self.assertIn("Kia Rio", message)
+        self.assertIn("+79040873995", message)
+        self.assertIn("кнопки WhatsApp и Telegram ниже", message)
+        self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]["url"], reminders.WHATSAPP_URL)
+        self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][1]["url"], reminders.TELEGRAM_URL)
+        self.assertEqual(send.call_args.kwargs["entities"][0]["type"], "phone_number")
+
     def test_automatic_send_uses_appointment_details_when_linked_work_is_missing(self):
         data, state = self.make_data()
         data["clients"][0]["cars"][0]["works"] = []
@@ -86,12 +99,38 @@ class ReminderTests(unittest.TestCase):
             delivered = reminders.process_manual_requests(data, state)
         self.assertEqual(delivered, 1)
         message = send.call_args.args[1]
-        self.assertIn("автомобиль готов", message)
+        self.assertTrue(any(message.startswith(prefix) for prefix in ("✨", "🚘", "🏁", "💎", "⚡", "🛠", "🌟", "🚗", "🎯", "🔧", "😎", "📣", "🚀", "💫", "🔝", "🧽", "🏆", "🚦", "📍")) or "финишная прямая" in message)
         self.assertIn("CARSTYLING 31", message)
         self.assertIn("Mitsubishi Lancer 9", message)
         self.assertIn("Полировка фар", message)
         self.assertIn("3 500 ₽", message)
+        self.assertIn("+79040873995", message)
+        self.assertIn("WhatsApp", message)
+        self.assertIn("Telegram", message)
+        self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]["url"], reminders.WHATSAPP_URL)
+        self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][1]["url"], reminders.TELEGRAM_URL)
+        self.assertEqual(send.call_args.kwargs["entities"][0]["type"], "phone_number")
+        self.assertTrue(any(phrase in message for phrase in reminders.READY_CONTACT_LINES))
         self.assertIn("ready:90", state["sent"])
+
+
+    def test_ready_notifications_rotate_creative_openings_and_contact_notes(self):
+        client = {"name": "Клиент"}
+        car = {"brand": "Mitsubishi", "model": "Lancer 9"}
+        work = {"services": [{"category": "Оклейка броне плёнкой", "name": "Фары", "price": 6000}]}
+        rotation_state = {}
+        messages = [reminders.render_work_event("ready", client, car, work, {}, rotation_state) for _ in range(80)]
+        openings = [message.split("\n", 1)[0] for message in messages]
+        self.assertTrue(all(left != right for left, right in zip(openings, openings[1:])))
+        self.assertGreater(len({message.split("\n", 1)[0] for message in messages}), 10)
+        for message in messages:
+            self.assertIn("+79040873995", message)
+            self.assertIn("WhatsApp", message)
+            self.assertIn("Telegram", message)
+            self.assertIn("кнопки WhatsApp и Telegram ниже", message)
+            self.assertIn("Lancer 9", message)
+            self.assertIn("6 000 ₽", message)
+            self.assertTrue(any(note in message for note in reminders.READY_CONTACT_LINES))
 
     def test_review_event_waits_until_24_hour_delay_has_elapsed(self):
         data, state = self.make_data()
@@ -200,6 +239,29 @@ class ReminderTests(unittest.TestCase):
         self.assertIn("12.12.2026", message)
         self.assertIn("12:00", message)
         self.assertIn("CARSTYLING 31", message)
+
+
+    def test_appointment_headlines_rotate_without_immediate_repeats(self):
+        client = {"name": "Тестовый клиент"}
+        appointment = {"date": "2026-12-29", "time": "12:00"}
+        state = {}
+        messages = [
+            reminders.render_message(
+                "Запись {date} в {time}: {services}. Итого {total}",
+                client,
+                appointment,
+                None,
+                {"brand": "Kia", "model": "Rio"},
+                state,
+            )
+            for _ in range(len(reminders.APPOINTMENT_HEADLINES) * 2)
+        ]
+        headlines = [message.split("\n", 1)[0].removeprefix("✨ ") for message in messages]
+        self.assertEqual(len(reminders.APPOINTMENT_HEADLINES), len(set(reminders.APPOINTMENT_HEADLINES)))
+        self.assertTrue(all(left != right for left, right in zip(headlines, headlines[1:])))
+        self.assertEqual(len(set(headlines)), len(reminders.APPOINTMENT_HEADLINES))
+        self.assertIn("Kia Rio", messages[0])
+
 
     def test_custom_template_is_preserved(self):
         custom = "Персональное сообщение для {name}: {date} {time}"

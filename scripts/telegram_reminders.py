@@ -21,6 +21,55 @@ DATA_REPOSITORY = os.environ.get("CARSTYLING_DATA_REPOSITORY", "").strip()
 DATA_TOKEN = os.environ.get("CARSTYLING_DATA_TOKEN", "").strip()
 API = "https://api.github.com"
 
+CONTACT_PHONE = "+79040873995"
+CONTACT_PHONE_DIGITS = "79040873995"
+WHATSAPP_URL = "https://wa.me/79040873995?s=p"
+TELEGRAM_URL = "https://t.me/Vanek31russ"
+READY_TEMPLATES = [
+    "✨ {name}, финишная прямая пройдена — ваш автомобиль готов к выдаче!",
+    "🚘 Отличные новости, {name}: ваш автомобиль уже ждёт возвращения домой!",
+    "🏁 {name}, работы завершены! Можно планировать встречу с вашим обновлённым автомобилем.",
+    "💎 Результат готов, {name}! Ваш автомобиль прошёл все запланированные работы.",
+    "⚡ Есть хорошие новости: {name}, ваш автомобиль полностью готов!",
+    "🛠 Последний штрих поставлен — {name}, автомобиль готов к выдаче!",
+    "🌟 {name}, ваш автомобиль снова в строю. Все запланированные работы завершены!",
+    "🚗 Готово! {name}, можно выбирать удобное время, чтобы забрать автомобиль.",
+    "🎯 Работа завершена на отлично — {name}, будем рады передать вам автомобиль!",
+    "🔧 Все задачи по автомобилю закрыты, {name}. Он готов к встрече с вами!",
+    "😎 {name}, можно выдыхать: автомобиль готов, осталось согласовать время получения!",
+    "✨ Детали на своих местах, работа завершена. {name}, ваш автомобиль готов!",
+    "📣 {name}, важное обновление: автомобиль готов. Давайте подберём удобное время выдачи!",
+    "🚀 Финиш! {name}, ваш автомобиль готов — осталось только забрать результат.",
+    "💫 {name}, мы закончили работу над автомобилем. Он готов отправиться к вам!",
+    "🔝 Всё запланированное выполнено, {name}. Автомобиль готов к выдаче!",
+    "🧽 Финальный этап позади — {name}, ваш автомобиль уже можно забирать!",
+    "🏆 {name}, готово! Спасибо, что доверили нам автомобиль — будем ждать вас за ним.",
+    "🚦 Можно назначать встречу, {name}: ваш автомобиль готов после выполненных работ.",
+    "📍 {name}, ваш автомобиль готов в CARSTYLING 31. Согласуем удобное время получения!"
+]
+READY_FOLLOWUPS = [
+    "Чтобы не подстраиваться под нас, просто напишите, когда вам удобно подъехать.",
+    "Выберите комфортное время для получения — мы подготовим автомобиль к вашему приезду.",
+    "Дайте знать, когда планируете быть: согласуем выдачу без лишней спешки.",
+    "Осталось решить только один вопрос — когда вам будет удобно забрать автомобиль?",
+    "Напишите удобный промежуток времени, и мы договоримся о передаче автомобиля.",
+    "Будем на связи: сообщите, когда сможете подъехать за автомобилем.",
+    "Подберём время выдачи под ваш график — просто дайте нам знать.",
+    "Когда будете готовы подъехать, сообщите нам — всё согласуем.",
+    "Назначим удобную встречу для передачи автомобиля. Ждём вашего сообщения!",
+    "Остался приятный финал — забрать автомобиль. Напишите, когда вам удобно."
+]
+READY_CONTACT_LINES = [
+    "Если не получилось дозвониться, напишите любому менеджеру — ответим в удобном для вас мессенджере.",
+    "Не дозвонились? Напишите любому менеджеру в WhatsApp или Telegram — обязательно свяжемся.",
+    "Если телефон не отвечает, оставьте сообщение любому менеджеру. Мы увидим его и вернёмся с ответом.",
+    "Не удалось связаться звонком — ничего страшного: напишите любому менеджеру в мессенджер.",
+    "Если не получилось поговорить по телефону, напишите любому менеджеру — подскажем и всё согласуем.",
+    "На звонок не ответили? Напишите любому менеджеру в WhatsApp или Telegram, мы на связи.",
+    "Для связи можно позвонить или написать любому менеджеру — так мы точно не потеряем ваше сообщение.",
+    "Если не дозвонились, отправьте сообщение любому менеджеру. Ответим, как только освободимся."
+]
+
 
 DEFAULT_REMINDER_TEMPLATE = "Здравствуйте, {name}! Напоминаем о вашей записи в CARSTYLING 31.\\nДата: {date}\\nВремя: {time}\\nУслуги:\\n{services}\\nИтого: {total}"
 REMINDER_TEMPLATES = [
@@ -56,6 +105,40 @@ REMINDER_TEMPLATES = [
     "📲 Это напоминание от CARSTYLING 31: {name}, завтра ждём вас в {time}!\\n\\nДата: {date}\\nЗапланировано:\\n{services}\\n\\nИтого: {total}\\nЕсли удобно, возьмите наличные. До встречи!"
 ]
 
+
+
+APPOINTMENT_HEADLINES = [
+    "ВАШ АВТОМОБИЛЬ УЖЕ ЖДЁТ ВСТРЕЧИ С НАМИ!",
+    "ВРЕМЯ ПОДАРИТЬ АВТОМОБИЛЮ НОВЫЙ ВИД!",
+    "МЫ ГОТОВИМСЯ К ВАШЕМУ ПРИЕЗДУ!",
+    "ВАШ ДЕНЬ АВТОМОБИЛЬНОГО ПРЕОБРАЖЕНИЯ БЛИЗКО!",
+    "СКОРО ВСТРЕЧАЕМСЯ В CARSTYLING 31!",
+    "ВАШ АВТОМОБИЛЬ НА ПУТИ К СОВЕРШЕНСТВУ!",
+    "ДО ВСТРЕЧИ ОСТАЛОСЬ СОВСЕМ НЕМНОГО!",
+    "ГОТОВИМ МЕСТО ДЛЯ ВАШЕГО АВТОМОБИЛЯ!",
+    "ПОРА ПОРАДОВАТЬ СВОЙ АВТОМОБИЛЬ!",
+    "CARSTYLING 31 УЖЕ ГОТОВИТСЯ К ВАШЕМУ ПРИЕЗДУ!",
+    "СКОРО НАЧНЁМ ПРЕОБРАЖЕНИЕ ВАШЕГО АВТОМОБИЛЯ!",
+    "ВАШ ВИЗИТ — НАШ СЛЕДУЮЩИЙ БОЛЬШОЙ ПРОЕКТ!",
+    "АВТОМОБИЛЬ ГОТОВИТСЯ К ПЕРЕМЕНАМ!",
+    "ВСТРЕЧА С КАЧЕСТВЕННЫМ ДЕТЕЙЛИНГОМ УЖЕ БЛИЗКО!",
+    "МЫ УЖЕ НАСТРОИЛИСЬ НА РЕЗУЛЬТАТ!",
+    "ВАШ АВТОМОБИЛЬ СКОРО БУДЕТ В ЦЕНТРЕ ВНИМАНИЯ!",
+    "ПЛАНЫ НА ПРЕОБРАЖЕНИЕ УЖЕ В РАСПИСАНИИ!",
+    "ДОБАВИМ ВАШЕМУ АВТОМОБИЛЮ ЕЩЁ БОЛЬШЕ СТИЛЯ!",
+    "ВАС ЖДЁТ ВСТРЕЧА С CARSTYLING 31!",
+    "СКОРО ПРИМЕМ ВАШ АВТОМОБИЛЬ В РАБОТУ!",
+    "ВРЕМЯ ЗАБОТЫ О ДЕТАЛЯХ УЖЕ НАЗНАЧЕНО!",
+    "ВАШ АВТОМОБИЛЬ — СЛЕДУЮЩИЙ В НАШЕМ ПЛАНЕ!",
+    "ГОТОВИМСЯ К ДНЮ КРАСИВЫХ ПЕРЕМЕН!",
+    "ВАША ЗАПИСЬ УЖЕ НА ФИНИШНОЙ ПРЯМОЙ ДО ВСТРЕЧИ!",
+    "СОВСЕМ СКОРО УВИДИМСЯ В СТУДИИ!",
+    "ПРИБЛИЖАЕТСЯ ВАШ ДЕНЬ ДЕТЕЙЛИНГА!",
+    "МЫ УЖЕ ЖДЁМ ВАШ АВТОМОБИЛЬ В ГОСТИ!",
+    "СКОРО ВАШ АВТОМОБИЛЬ ПОПАДЁТ В НАДЁЖНЫЕ РУКИ!",
+    "ВРЕМЯ ОБНОВИТЬ ВПЕЧАТЛЕНИЕ О СВОЁМ АВТОМОБИЛЕ!",
+    "CARSTYLING 31 НАСТРАИВАЕТСЯ НА ВАШ ВИЗИТ!"
+]
 
 def normalize_template_newlines(template: str) -> str:
     """Convert escaped newline markers from stored templates into real line breaks."""
@@ -148,8 +231,30 @@ def write_private_json(path: str, value: dict, sha: str | None, message: str) ->
     github_api("PUT", path, payload)
 
 
-def send_text(chat_id: int | str, text: str) -> None:
-    telegram("sendMessage", {"chat_id": chat_id, "text": text[:4096], "disable_web_page_preview": True})
+def send_text(chat_id: int | str, text: str, reply_markup: dict | None = None, entities: list[dict] | None = None) -> None:
+    payload = {"chat_id": chat_id, "text": text[:4096], "disable_web_page_preview": True}
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    if entities:
+        payload["entities"] = entities
+    telegram("sendMessage", payload)
+
+
+def send_ready_text(chat_id: int | str, text: str) -> None:
+    """Send a ready notice with direct messenger buttons and a tappable phone entity."""
+    offset = text.find(CONTACT_PHONE)
+    entities = []
+    if offset >= 0:
+        utf16_offset = len(text[:offset].encode("utf-16-le")) // 2
+        utf16_length = len(CONTACT_PHONE.encode("utf-16-le")) // 2
+        entities.append({"type": "phone_number", "offset": utf16_offset, "length": utf16_length})
+    keyboard = {
+        "inline_keyboard": [[
+            {"text": "WhatsApp", "url": WHATSAPP_URL},
+            {"text": "Telegram", "url": TELEGRAM_URL},
+        ]]
+    }
+    send_text(chat_id, text, reply_markup=keyboard, entities=entities)
 
 
 def all_clients(data: dict) -> list[dict]:
@@ -205,7 +310,14 @@ def find_work(client: dict, work_id: object) -> dict | None:
     return None
 
 
-def render_message(template: str, client: dict, appointment: dict, work: dict | None) -> str:
+def find_car_for_work(client: dict, work_id: object) -> dict:
+    for car in client.get("cars", []):
+        if any(str(work.get("id")) == str(work_id) for work in car.get("works", [])):
+            return car
+    return {}
+
+
+def render_message(template: str, client: dict, appointment: dict, work: dict | None, car: dict | None = None, state: dict | None = None) -> str:
     lines = []
     total = 0.0
     for service in (work or {}).get("services") or []:
@@ -235,14 +347,18 @@ def render_message(template: str, client: dict, appointment: dict, work: dict | 
             lines = ["• Детали услуги уточняются"]
             total_text = "не указана"
     date_value = datetime.strptime(str(appointment["date"]), "%Y-%m-%d").strftime("%d.%m.%Y")
+    vehicle = " ".join(str((car or {}).get(key) or "") for key in ("brand", "model")).strip()
     values = {
         "name": str(client.get("name") or "клиент"),
         "date": date_value,
         "time": str(appointment.get("time") or "не указано"),
         "services": "\n".join(lines),
         "total": total_text,
+        "vehicle": vehicle,
     }
     message = re.sub(r"\{(name|date|time|services|total)\}", lambda match: values[match.group(1)], template)
+    headline = select_rotating_text(APPOINTMENT_HEADLINES, state if state is not None else {}, "appointment_headline")
+    message = f"✨ {headline}\n\n{message}"
 
     # Every reminder must contain the appointment's date, time, studio name,
     # full service list, and total even if a rotated wording omits a field.
@@ -253,6 +369,8 @@ def render_message(template: str, client: dict, appointment: dict, work: dict | 
         required_details.append(f"⏰ Время: {values['time']}")
     if "CARSTYLING 31" not in message:
         required_details.append("📍 CARSTYLING 31")
+    if vehicle and vehicle not in message:
+        required_details.append(f"🚘 Автомобиль: {vehicle}")
     services_text = values["services"]
     if services_text not in message:
         required_details.append(f"🔧 Услуги:\n{services_text}")
@@ -260,6 +378,10 @@ def render_message(template: str, client: dict, appointment: dict, work: dict | 
         required_details.append(f"💰 Итого: {total_text}")
     if required_details:
         message = message.rstrip() + "\n\n" + "\n".join(required_details)
+    if CONTACT_PHONE not in message:
+        message = message.rstrip() + f"\n\n📞 {CONTACT_PHONE}"
+    if "кнопки WhatsApp и Telegram ниже" not in message:
+        message += "\nМессенджеры — кнопки WhatsApp и Telegram ниже."
     return message
 
 
@@ -267,7 +389,29 @@ def appointment_key(appointment: dict) -> str:
     return f"{appointment.get('id')}:{appointment.get('date')}:{appointment.get('time')}"
 
 
-def render_work_event(event_type: str, client: dict, car: dict, work: dict, settings: dict) -> str:
+def select_rotating_text(items: list[str], state: dict, key: str) -> str:
+    """Rotate through every wording before reshuffling, avoiding immediate repeats."""
+    remaining_key = f"remaining_{key}_indices"
+    last_key = f"last_{key}_index"
+    remaining = state.get(remaining_key)
+    if not isinstance(remaining, list) or any(
+        not isinstance(index, int) or index < 0 or index >= len(items)
+        for index in remaining
+    ) or len(set(remaining)) != len(remaining):
+        remaining = []
+    if not remaining:
+        remaining = list(range(len(items)))
+        random.shuffle(remaining)
+        previous = state.get(last_key)
+        if len(remaining) > 1 and remaining[0] == previous:
+            remaining[0], remaining[1] = remaining[1], remaining[0]
+    selected = remaining.pop()
+    state[remaining_key] = remaining
+    state[last_key] = selected
+    return items[selected]
+
+
+def render_work_event(event_type: str, client: dict, car: dict, work: dict, settings: dict, state: dict | None = None) -> str:
     services = []
     total = 0.0
     for service in work.get("services") or []:
@@ -286,13 +430,20 @@ def render_work_event(event_type: str, client: dict, car: dict, work: dict, sett
     plate = str(car.get("plate") or "").strip()
     vehicle_line = " · ".join(part for part in (vehicle, plate) if part)
     if event_type == "ready":
+        rotation_state = state if state is not None else {}
+        intro = select_rotating_text(READY_TEMPLATES, rotation_state, "ready_intro").format(name=str(client.get("name") or ""))
+        followup = select_rotating_text(READY_FOLLOWUPS, rotation_state, "ready_followup")
+        contact_note = select_rotating_text(READY_CONTACT_LINES, rotation_state, "ready_contact")
         return (
-            f"🚗 {client.get('name', 'Здравствуйте')}, ваш автомобиль готов!\n\n"
+            f"{intro}\n\n"
             f"CARSTYLING 31\n"
             f"{vehicle_line}\n\n"
             f"Выполненные работы:\n{services_text}\n\n"
             f"Итого: {total_text}\n"
-            "Можете согласовать удобное время, чтобы забрать автомобиль."
+            f"{followup}\n\n"
+            f"📞 {CONTACT_PHONE}\n"
+            f"Мессенджеры — кнопки WhatsApp и Telegram ниже.\n\n"
+            f"{contact_note}"
         )
     review_url = str(settings.get("telegramReviewUrl") or "").strip()
     message = (
@@ -344,7 +495,7 @@ def process_manual_requests(data: dict, state: dict) -> int:
                 continue
             car = next((item for item in client.get("cars", []) if any(str(entry.get("id")) == str(request.get("work_id")) for entry in item.get("works", []))), {})
             try:
-                send_text(connection["chat_id"], render_work_event(event_type, client, car, work, settings))
+                send_ready_text(connection["chat_id"], render_work_event(event_type, client, car, work, settings, state)) if event_type == "ready" else send_text(connection["chat_id"], render_work_event(event_type, client, car, work, settings, state))
             except (urllib.error.URLError, RuntimeError) as error:
                 deliveries[event_key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": str(error)[:300]}
                 remaining.append(request)
@@ -375,7 +526,8 @@ def process_manual_requests(data: dict, state: dict) -> int:
             deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": "Связанная работа отменена."}
             continue
         try:
-            send_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work))
+            car = find_car_for_work(client, appointment.get("workId"))
+            send_ready_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work, car, state))
         except (urllib.error.URLError, RuntimeError) as error:
             deliveries[key] = {"status": "failed", "attempted_at": datetime.now(MOSCOW).isoformat(), "error": str(error)[:300]}
             remaining.append(request)
@@ -429,7 +581,8 @@ def send_due_reminders(data: dict, state: dict) -> int:
             continue
         try:
             # Appointment details are sufficient for a reminder when its work link is missing.
-            send_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work))
+            car = find_car_for_work(client, appointment.get("workId"))
+            send_ready_text(connection["chat_id"], render_message(select_message_template(settings, state), client, appointment, work, car, state))
         except (urllib.error.URLError, RuntimeError) as error:
             print(f"Could not send reminder for appointment {appointment.get('id')}: {error}", file=sys.stderr)
             deliveries[dedupe_key] = {"status": "failed", "attempted_at": now.isoformat(), "error": str(error)[:300]}
