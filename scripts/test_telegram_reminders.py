@@ -64,7 +64,7 @@ class ReminderTests(unittest.TestCase):
         message = send.call_args.args[1]
         self.assertIn("Kia Rio", message)
         self.assertIn("+79040873995", message)
-        self.assertTrue(send.call_args.args[1].startswith(b"\xff\xd8\xff"))
+        self.assertEqual(send.call_args.args[0], 12345)
         self.assertIn("Kia Rio", message)
 
     def test_automatic_send_uses_appointment_details_when_linked_work_is_missing(self):
@@ -106,7 +106,7 @@ class ReminderTests(unittest.TestCase):
         self.assertIn("+79040873995", message)
         self.assertIn("WhatsApp", message)
         self.assertIn("Telegram", message)
-        self.assertTrue(send.call_args.args[1].startswith(b"\xff\xd8\xff"))
+        self.assertEqual(send.call_args.args[0], 12345)
         self.assertTrue(any(phrase in message for phrase in reminders.READY_CONTACT_LINES))
         self.assertIn("ready:90", state["sent"])
 
