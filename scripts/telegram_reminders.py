@@ -27,6 +27,7 @@ WHATSAPP_URL = "https://wa.me/79040873995?s=p"
 TELEGRAM_URL = "https://t.me/Vanek31russ"
 STUDIO_ADDRESS = "ряд № 21, место 12, территория ГСК Северный"
 STUDIO_MAP_URL = "https://yandex.ru/maps/org/car_styling_31/42013972607?si=wxdfp2pgcjpbzex02x8aexdmhg"
+STUDIO_REVIEW_URL = "https://yandex.ru/maps/org/car_styling_31/42013972607?si=wxdfp2pgcjpbzex02x8aexdmhg"
 READY_TEMPLATES = [
     "✨ {name}, финишная прямая пройдена — ваш автомобиль готов к выдаче!",
     "🚘 Отличные новости, {name}: ваш автомобиль уже ждёт возвращения домой!",
@@ -243,8 +244,8 @@ def send_text(chat_id: int | str, text: str, reply_markup: dict | None = None, e
     telegram("sendMessage", payload)
 
 
-def send_ready_text(chat_id: int | str, text: str, include_map: bool = False) -> None:
-    """Send a text notice with messenger buttons, and optionally the studio map button."""
+def send_ready_text(chat_id: int | str, text: str, include_map: bool = False, include_review: bool = False) -> None:
+    """Send a text notice with messenger buttons and optional map/review buttons."""
     offset = text.find(CONTACT_PHONE)
     entities = []
     if offset >= 0:
@@ -257,6 +258,8 @@ def send_ready_text(chat_id: int | str, text: str, include_map: bool = False) ->
     ]]
     if include_map:
         keyboard_rows.append([{"text": "📍 Открыть маршрут", "url": STUDIO_MAP_URL}])
+    if include_review:
+        keyboard_rows.append([{"text": "⭐ Оставить отзыв на Яндекс Картах", "url": STUDIO_REVIEW_URL}])
     keyboard = {"inline_keyboard": keyboard_rows}
     send_text(chat_id, text, reply_markup=keyboard, entities=entities)
 
@@ -644,7 +647,8 @@ def send_work_card(chat_id, event_type, client, car, work, settings, state):
     if event_type == "ready":
         send_ready_text(
             chat_id,
-            render_work_event(event_type, client, car or {}, work, settings, state)
+            render_work_event(event_type, client, car or {}, work, settings, state),
+            include_review=True,
         )
 
 def appointment_key(appointment: dict) -> str:
@@ -706,7 +710,8 @@ def render_work_event(event_type: str, client: dict, car: dict, work: dict, sett
             f"{followup}\n\n"
             f"📞 {CONTACT_PHONE}\n"
             f"Мессенджеры — кнопки WhatsApp и Telegram ниже.\n\n"
-            f"{contact_note}"
+            f"{contact_note}\n\n"
+            f"⭐ Если вам понравился результат, будем благодарны за отзыв о нашей работе на Яндекс Картах. Это поможет другим автовладельцам выбрать CARSTYLING 31."
         )
     review_url = str(settings.get("telegramReviewUrl") or "").strip()
     message = (
