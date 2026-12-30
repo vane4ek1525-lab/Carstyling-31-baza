@@ -3,9 +3,11 @@ const key = new URLSearchParams(location.hash.slice(1)).get("key") || "";
 const $ = id => document.getElementById(id);
 const safe = value => String(value ?? "");
 let state = { clients: [], appointments: [] };
+let cryptoKey = null;
+const storageKey = "carstyling31-demo-" + key.slice(0,16);
 function el(tag, cls, value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;}
 function dateText(value){if(!value)return "Дата не указана";const d=new Date(value+"T12:00:00");return Number.isNaN(d.getTime())?value:d.toLocaleDateString("ru-RU",{day:"2-digit",month:"long",year:"numeric"});}
-function save(){render();}
+async function save(){render();if(!cryptoKey)return;try{const iv=crypto.getRandomValues(new Uint8Array(12));const bytes=new TextEncoder().encode(JSON.stringify(state));const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv},cryptoKey,bytes);const data=new Uint8Array(encrypted);localStorage.setItem(storageKey,JSON.stringify({iv:btoa(String.fromCharCode(...iv)),data:btoa(String.fromCharCode(...data))}));}catch{}}
 function render(){
 $("clientCount").textContent=state.clients.length;
 $("carCount").textContent=state.clients.reduce((n,c)=>n+(c.cars||[]).length,0);
@@ -30,11 +32,12 @@ const url=new URL("../demo-feed/data.enc.json",location.href);url.searchParams.s
 const response=await fetch(url,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});if(!response.ok)throw new Error("Демо-доступ закрыт или ссылка отключена.");
 const envelope=await response.json();if(envelope.algorithm!=="AES-256-GCM")throw new Error("Неверный формат демосреды.");
 const raw=new Uint8Array(key.match(/.{2}/g).map(x=>parseInt(x,16)));
-const cryptoKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
+cryptoKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt","decrypt"]);
 const iv=Uint8Array.from(atob(envelope.iv),c=>c.charCodeAt(0)),data=Uint8Array.from(atob(envelope.data),c=>c.charCodeAt(0));
 const plaintext=await crypto.subtle.decrypt({name:"AES-GCM",iv},cryptoKey,data);const seed=JSON.parse(new TextDecoder().decode(plaintext));
 if(seed.enabled!==true)throw new Error("Демо-доступ отключён.");
 state=seed.data;
+try{const saved=JSON.parse(localStorage.getItem(storageKey)||"null");if(saved&&saved.iv&&saved.data){const savedIv=Uint8Array.from(atob(saved.iv),c=>c.charCodeAt(0));const savedData=Uint8Array.from(atob(saved.data),c=>c.charCodeAt(0));const savedPlain=await crypto.subtle.decrypt({name:"AES-GCM",iv:savedIv},cryptoKey,savedData);const restored=JSON.parse(new TextDecoder().decode(savedPlain));if(restored&&Array.isArray(restored.clients)&&Array.isArray(restored.appointments))state=restored;}}catch{}
 if(!state||!Array.isArray(state.clients)||!Array.isArray(state.appointments))throw new Error("Данные демонстрации повреждены.");
 render();
 window.setInterval(async()=>{try{const check=new URL("../demo-feed/data.enc.json",location.href);check.searchParams.set("verify",Date.now());const response=await fetch(check,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});if(!response.ok)throw new Error("Демонстрационный доступ закрыт владельцем.");}catch(error){document.querySelector(".shell").replaceChildren(el("h1","h1","Демо отключено"),el("div","danger",error.message));}},30000);
