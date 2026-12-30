@@ -38,6 +38,7 @@ if(seed.enabled!==true)throw new Error("Демо-доступ отключён."
 try{const local=JSON.parse(localStorage.getItem(storageKey)||"null");state=local&&Array.isArray(local.clients)&&Array.isArray(local.appointments)?local:seed.data;}catch{state=seed.data;}
 if(!state||!Array.isArray(state.clients)||!Array.isArray(state.appointments))throw new Error("Данные демонстрации повреждены.");
 render();
+window.setInterval(async()=>{try{const check=new URL("../demo-feed/data.enc.json",location.href);check.searchParams.set("verify",Date.now());const response=await fetch(check,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});if(!response.ok)throw new Error("Демонстрационный доступ закрыт владельцем.");}catch(error){document.querySelector(".shell").replaceChildren(el("h1","h1","Демо отключено"),el("div","danger",error.message));}},30000);
 }
 start().catch(error=>{document.querySelector(".shell").replaceChildren(el("h1","h1","Демо недоступно"),el("div","danger",error.message));});
 })();
