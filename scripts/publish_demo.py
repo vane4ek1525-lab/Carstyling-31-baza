@@ -110,7 +110,7 @@ def changed() -> bool:
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as handle:
-            handle.write(f"demo_changed={'true' if result else 'false'}\\n")
+            handle.write(f"demo_changed={'true' if result else 'false'}\n")
     print(f"Demo publication required: {result}")
     return result
 
