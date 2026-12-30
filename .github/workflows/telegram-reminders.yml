@@ -94,6 +94,11 @@ jobs:
           cache-dependency-path: requirements-staff-schedule.txt
       - name: Install staff schedule encryption dependency
         run: python -m pip install -r requirements-staff-schedule.txt
+      - name: Prepare encrypted demo payload
+        env:
+          CARSTYLING_DATA_REPOSITORY: ${{ secrets.CARSTYLING_DATA_REPOSITORY }}
+          CARSTYLING_DATA_TOKEN: ${{ secrets.CARSTYLING_DATA_TOKEN }}
+        run: python scripts/publish_demo.py --prepare
       - name: Prepare sanitized staff schedule
         env:
           CARSTYLING_DATA_REPOSITORY: ${{ secrets.CARSTYLING_DATA_REPOSITORY }}
