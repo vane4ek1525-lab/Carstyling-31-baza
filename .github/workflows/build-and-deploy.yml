@@ -80,6 +80,11 @@ jobs:
           CARSTYLING_DATA_REPOSITORY: ${{ secrets.CARSTYLING_DATA_REPOSITORY }}
           CARSTYLING_DATA_TOKEN: ${{ secrets.CARSTYLING_DATA_TOKEN }}
         run: python scripts/publish_staff_schedule.py --prepare
+      - name: Prepare encrypted demo payload
+        env:
+          CARSTYLING_DATA_REPOSITORY: ${{ secrets.CARSTYLING_DATA_REPOSITORY }}
+          CARSTYLING_DATA_TOKEN: ${{ secrets.CARSTYLING_DATA_TOKEN }}
+        run: python scripts/publish_demo.py --prepare
       - name: Build web app
         run: npm run build
       - name: Configure GitHub Pages
