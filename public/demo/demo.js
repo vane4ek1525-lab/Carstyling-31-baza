@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var $=function(s){return document.querySelector(s)}, key=new URLSearchParams(location.hash.slice(1)).get("key")||"", store="carstyling31-demo-app-v2-"+key.slice(0,20), cryptoKey=null;
+var $=function(s){return document.querySelector(s)}, key=new URLSearchParams(location.hash.slice(1)).get("key")||"", store="cs31-demo-app-v2-"+key.slice(0,20), cryptoKey=null;
 var state={clients:[],appointments:[],expenses:[],services:["Полировка кузова","Полировка фар","Оклейка броне плёнкой","Шумоизоляция","Химчистка салона","Керамическое покрытие","Тонировка","Дополнительные работы"]},page="dashboard",selected=0;
 var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})},money=function(n){return (Number(n)||0).toLocaleString("ru-RU")+" ₽"},uid=function(){return Date.now()+Math.floor(Math.random()*999)},date=function(s){return s?new Date(s+"T12:00:00").toLocaleDateString("ru-RU"):"—"};
 var client=function(id){return state.clients.find(function(c){return String(c.id)===String(id)})}, name=function(id){return client(id)?.name||"—"};
