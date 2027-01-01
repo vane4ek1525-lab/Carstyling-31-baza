@@ -1092,6 +1092,7 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
     min-height: 42px;
     padding: 5px 10px !important;
   }
+  .modal-work .service-option-area .service-spacer { display: none; }
   .modal-work .service-option-area .service-option-title {
     grid-column: auto;
     min-width: 0;
