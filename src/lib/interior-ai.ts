@@ -31,7 +31,7 @@ function parseDetectedItems(raw: string): string[] {
     } catch { /* Continue with line-based parsing. */ }
   }
   return cleaned.split(/\r?\n/)
-    .map(line => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").replace(/^["'“”]+|["'“”]+$/g, "").trim())
+    .map(line => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").replace(/^[\"'“”]+|[\"'“”]+$/g, "").trim())
     .filter(line => line.length > 1 && line.length < 70 && !/^(?:вот|на фото|список|предметы|я вижу|видно)/i.test(line));
 }
 
@@ -42,7 +42,7 @@ export async function recognizeInteriorPhotos(photos: string[], onProgress: Prog
   if (availability === "unavailable") throw new Error("Этот браузер не поддерживает локальную модель ИИ.");
   if (availability === "downloadable") {
     onProgress("Загружаем модель ИИ на устройство. Это потребуется только при первом запуске…");
-    await model.createSessionWithProgress(({ progress }: { progress: number }) => {
+    await model.createSessionWithProgress((progress: number) => {
       onProgress(`Загрузка модели: ${Math.round(progress * 100)}%`);
     });
   }
