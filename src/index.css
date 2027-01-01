@@ -1004,3 +1004,134 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
   .client-workspace-toolbar p { margin:4px 0 0; color:#8196a8; font-size:10px; }
   .client-workspace-toolbar .outline-btn { white-space:nowrap; padding:7px 9px; font-size:10px; }
 }
+
+
+/* Full-page desktop workspace for creating and extending a work order. */
+@media (min-width: 761px) {
+  .work-fullpage-backdrop {
+    display: block;
+    padding: 0 !important;
+    overflow: auto !important;
+    background: rgba(5, 9, 13, .96);
+  }
+  .modal-work {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 100vh !important;
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    resize: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #0b121a;
+  }
+  .modal-work .modal-head {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    min-height: 72px;
+    padding: 16px clamp(22px, 4vw, 64px) !important;
+    background: #111a23;
+    cursor: default;
+  }
+  .modal-work .modal-head h2 { font-size: 21px !important; }
+  .modal-work form {
+    width: min(1500px, 100%);
+    margin: 0 auto;
+    padding: 24px clamp(22px, 4vw, 64px) 48px !important;
+  }
+  .modal-work form > label,
+  .modal-work .service-selector { font-size: 12px; }
+  .modal-work form > label { margin-bottom: 16px !important; }
+  .modal-work form > label > input,
+  .modal-work form > label > textarea,
+  .modal-work form > label > select {
+    min-height: 40px;
+    font-size: 13px !important;
+  }
+  .modal-work .form-two { gap: 16px; }
+  .modal-work .category-tabs button { font-size: 12px; padding: 10px 14px; }
+  .modal-work .service-selection-summary { font-size: 12px; padding: 10px 13px; }
+  .modal-work .service-options { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .modal-work .service-option {
+    min-height: 42px;
+    padding: 5px 10px !important;
+    gap: 10px;
+  }
+  .modal-work .service-option > span.service-option-title {
+    min-width: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .modal-work .service-option input:not([type="checkbox"]) {
+    width: 112px !important;
+    min-width: 92px;
+    min-height: 30px;
+    padding: 5px 7px !important;
+    font-size: 11px !important;
+  }
+  .modal-work .service-option .custom-service-name { width: 160px !important; }
+  .modal-work .service-option small { font-size: 10px; }
+  .modal-work .service-option-area {
+    display: grid !important;
+    grid-template-columns: 18px minmax(180px, 1fr) 112px 10px 92px 92px 92px auto auto;
+    align-items: center;
+    column-gap: 9px;
+    row-gap: 0;
+    min-height: 42px;
+    padding: 5px 10px !important;
+  }
+  .modal-work .service-option-area .service-spacer { display: none; }
+  .modal-work .service-option-area .service-option-title {
+    grid-column: auto;
+    min-width: 0;
+    white-space: normal;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .modal-work .service-option-area .service-dimension-input {
+    width: 92px !important;
+    min-width: 0;
+    min-height: 30px;
+    padding: 5px 6px !important;
+    font-size: 10px !important;
+  }
+  .modal-work .service-area-value,
+  .modal-work .service-area-cost { font-size: 10px; }
+  .modal-work .service-finance > div { padding: 11px 13px; }
+  .modal-work .service-finance span { font-size: 11px; }
+  .modal-work .service-finance strong { font-size: 14px; }
+}
+
+
+/* Keep service controls directly interactive; rows are containers, not labels. */
+.service-option { position: relative; }
+.service-option input,
+.service-option select,
+.service-option textarea {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto !important;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.service-option > input[type="checkbox"] { flex: 0 0 auto; }
+.service-option .service-option-title { pointer-events: none; }
+.studio-usage-row input[type="text"] {
+  min-height: 38px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  -webkit-appearance: none;
+  appearance: none;
+}
