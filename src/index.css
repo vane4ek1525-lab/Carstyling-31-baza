@@ -1159,3 +1159,9 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
     min-width: 0 !important;
   }
 }
+
+@media (min-width: 761px) {
+  .modal-backdrop > .modal:not(.modal-work) {
+    max-width: min(760px, calc(100vw - 220px)) !important;
+  }
+}
