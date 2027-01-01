@@ -11,7 +11,6 @@ function getLocalModel() {
     const worker = new Worker(new URL("../workers/interior-ai.worker.ts", import.meta.url), { type: "module" });
     localModel = transformersJS("HuggingFaceTB/SmolVLM-256M-Instruct", {
       isVisionModel: true,
-      dtype: "q4",
       ...(hasWebGpu ? { device: "webgpu" as const } : {}),
       worker,
     });
@@ -43,7 +42,7 @@ export async function recognizeInteriorPhotos(photos: string[], onProgress: Prog
   if (availability === "unavailable") throw new Error("Этот браузер не поддерживает локальную модель ИИ.");
   if (availability === "downloadable") {
     onProgress("Загружаем модель ИИ на устройство. Это потребуется только при первом запуске…");
-    await model.createSessionWithProgress((progress: number) => {
+    await model.createSessionWithProgress(({ progress }: { progress: number }) => {
       onProgress(`Загрузка модели: ${Math.round(progress * 100)}%`);
     });
   }
