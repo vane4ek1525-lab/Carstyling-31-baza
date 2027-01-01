@@ -888,3 +888,46 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
 .studio-period-compare{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:11px}.studio-period-compare b{color:#d7e4f0;font-weight:650}
 
 .studio-film-roll{display:grid;grid-template-columns:minmax(180px,1fr) minmax(130px,190px) auto;gap:10px;align-items:center;padding:12px;margin:0 0 14px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025)}.studio-film-roll>div{display:flex;flex-direction:column;gap:4px}.studio-film-roll strong{font-size:13px}.studio-film-roll small{color:var(--muted);font-size:11px}.studio-film-roll input{min-width:0;width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text)}.studio-film-roll>small{grid-column:1/-1}.studio-film-roll button:disabled{opacity:.45;cursor:not-allowed}@media(max-width:650px){.studio-film-roll{grid-template-columns:1fr}.studio-film-roll>small{grid-column:auto}}
+
+/* Приёмка автомобиля и фотографии отдельных повреждений */
+.vehicle-intake{margin:18px 0 16px;padding:14px;border:1px solid #2a4356;border-radius:9px;background:rgba(8,17,25,.65)}
+.vehicle-intake-title,.interior-intake-head,.interior-items-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.vehicle-intake-title strong,.interior-intake-head strong,.interior-items-head strong{color:#e7f2fa;font-size:13px}
+.vehicle-intake-title span,.interior-intake-head span,.interior-items-head span{color:#8299ac;font-size:10px;line-height:1.45}
+.vehicle-intake-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
+.vehicle-intake-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px;border:1px solid #293d4d;border-radius:6px;background:#101c27;color:#b6c8d6;font-size:10px}
+.vehicle-intake-tabs button.active{border-color:#4b9bd5;background:#17334a;color:#eff8ff}
+.damage-point-editor,.damage-history-photo{display:grid;gap:9px;margin-top:12px;padding:11px;border:1px solid #31516a;border-radius:7px;background:#101d28}
+.damage-point-editor-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.damage-point-editor-head strong,.damage-history-photo strong{font-size:11px;color:#e7f2fa}
+.damage-point-delete,.damage-point-photo button,.interior-photo-grid button,.interior-items-list button{border:1px solid #60343c;border-radius:5px;background:#24171c;color:#f0a3aa;padding:5px 8px;font-size:10px}
+.damage-photo-upload,.interior-photo-upload{display:grid;gap:7px;padding:10px;border:1px dashed #3b6685;border-radius:6px;color:#a8c9e2;font-size:10px;cursor:pointer}
+.damage-photo-upload input,.interior-photo-upload input{max-width:100%;font-size:10px;color:#8299ac}
+.damage-point-photo{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.damage-point-photo img{width:min(100%,260px);max-height:210px;object-fit:contain;border-radius:6px;border:1px solid #2a4356}
+.damage-photo-optional{margin:0;color:#71899c;font-size:10px;line-height:1.5}
+.damage-history-photo img{width:min(100%,320px);max-height:240px;object-fit:contain;border-radius:6px}
+.damage-history-photo>span{color:#8299ac;font-size:10px}
+.damage-map-list button.active{border-color:#4b9bd5;background:#17334a;color:#eff8ff}
+.damage-preview-points li{cursor:pointer;padding:4px 5px;border-radius:4px}
+.damage-preview-points li.active{background:#17334a}
+.interior-intake{display:grid;gap:12px;margin-top:13px}
+.interior-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}
+.interior-photo-grid>div{display:grid;gap:5px;min-width:0}
+.interior-photo-grid img{width:100%;height:78px;object-fit:cover;border-radius:5px;border:1px solid #2a4356}
+.interior-photo-grid button{justify-self:start}
+.interior-items-head{align-items:center}
+.interior-add-item{display:flex;gap:7px}
+.interior-add-item input{flex:1;min-width:0;background:#0b131b;border:1px solid #263846;color:#e7f0f8;border-radius:6px;padding:9px;font-size:11px}
+.interior-add-item button{border:1px solid #3676a7;border-radius:6px;background:#15334a;color:#d5ecff;padding:8px 11px;font-size:10px}
+.interior-items-list{display:grid;gap:6px}
+.interior-items-list label{display:flex;align-items:center;gap:8px;margin:0;padding:7px 8px;border:1px solid #263846;border-radius:5px;background:#101c27;color:#b6c8d6;font-size:10px}
+.interior-items-list label span{flex:1}
+.interior-items-list input{accent-color:#69f4ed}
+@media(max-width:600px){.vehicle-intake-tabs{grid-template-columns:1fr}.damage-point-photo img,.damage-history-photo img{width:100%}.interior-add-item{flex-direction:column}}
+
+.interior-history-view{display:grid;gap:9px;margin-top:11px;padding:10px 11px;border:1px solid rgba(105,244,237,.18);border-radius:8px;background:rgba(8,17,25,.48)}
+.interior-history-view>strong{font-size:11px;color:#d9edf9}
+.interior-history-items{display:grid;gap:5px;margin:0;padding:0;list-style:none;color:#b6c8d6;font-size:10px}
+.interior-history-items li.done{color:#7f9aab}
+.interior-history-items li.done::first-letter{color:#69d7a4}
