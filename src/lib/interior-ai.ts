@@ -36,12 +36,6 @@ function parseDetectedItems(raw: string): string[] {
     .filter(line => line.length > 1 && line.length < 70 && !/^(?:вот|на фото|список|предметы|я вижу|видно)/i.test(line));
 }
 
-async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
-  const response = await fetch(dataUrl);
-  if (!response.ok) throw new Error("Не удалось прочитать фотографию");
-  return response.blob();
-}
-
 export async function recognizeInteriorPhotos(photos: string[], onProgress: ProgressHandler = () => undefined): Promise<string[]> {
   if (!photos.length) return [];
   const model = getLocalModel();
@@ -57,7 +51,6 @@ export async function recognizeInteriorPhotos(photos: string[], onProgress: Prog
   const results: string[] = [];
   for (let index = 0; index < photos.length; index += 1) {
     onProgress(`Анализ фотографии ${index + 1} из ${photos.length}…`);
-    const image = await dataUrlToBlob(photos[index]);
     const response = await generateText({
       model,
       messages: [{
@@ -67,7 +60,7 @@ export async function recognizeInteriorPhotos(photos: string[], onProgress: Prog
             type: "text",
             text: "Ты помощник по приёмке автомобиля. Осмотри фотографию салона и перечисли только отдельные личные вещи и предметы, которые действительно видны и могут принадлежать владельцу или пассажирам: например очки, бутылка, зонт, сумка, детское кресло, документы, зарядка, игрушка. Не перечисляй штатные части автомобиля: сиденья, руль, панели, коврики, ремни, подголовники. Не угадывай скрытые предметы и не выдумывай. Верни только JSON-массив коротких названий предметов на русском языке. Если личных вещей не видно, верни [].",
           },
-          { type: "image", image },
+          { type: "image", image: photos[index] },
         ],
       }],
       temperature: 0.1,
