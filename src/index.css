@@ -1113,3 +1113,25 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
   .modal-work .service-finance span { font-size: 11px; }
   .modal-work .service-finance strong { font-size: 14px; }
 }
+
+
+/* Keep service controls directly interactive; rows are containers, not labels. */
+.service-option { position: relative; }
+.service-option input,
+.service-option select,
+.service-option textarea {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto !important;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.service-option > input[type="checkbox"] { flex: 0 0 auto; }
+.service-option .service-option-title { pointer-events: none; }
+.studio-usage-row input[type="text"] {
+  min-height: 38px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  -webkit-appearance: none;
+  appearance: none;
+}
