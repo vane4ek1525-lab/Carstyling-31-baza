@@ -1165,3 +1165,36 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
     max-width: min(760px, calc(100vw - 220px)) !important;
   }
 }
+
+
+/* Desktop: keep the navigation rail pinned while the page content scrolls.
+   The work-entry backdrop itself must not scroll: its panel owns the only
+   vertical scrollbar. This also prevents scrollbar clicks from reaching the
+   backdrop's outside-click close handler. */
+@media (min-width: 761px) {
+  .app-shell {
+    align-items: flex-start;
+  }
+  .app-shell > .sidebar {
+    position: sticky !important;
+    top: 0 !important;
+    align-self: flex-start;
+    height: 100vh;
+    min-height: 100vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .work-fullpage-backdrop {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+  }
+  .work-fullpage-backdrop > .modal-work {
+    height: 100vh !important;
+    max-height: 100vh !important;
+    min-height: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    resize: none !important;
+  }
+}
