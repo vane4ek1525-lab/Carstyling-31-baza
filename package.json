@@ -18,7 +18,10 @@
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "@noble/ciphers": "2.5.0",
-    "@noble/hashes": "2.5.1"
+    "@noble/hashes": "2.5.1",
+    "ai": "^6.0.0",
+    "@browser-ai/transformers-js": "^2.2.4",
+    "@huggingface/transformers": "^4.4.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",
