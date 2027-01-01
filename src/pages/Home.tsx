@@ -698,7 +698,7 @@ export default function Home() {
       const selectedService = Object.prototype.hasOwnProperty.call(prices, serviceKey);
       const dimension = dimensions[serviceKey] || { width: "", height: "" };
       const area = calculateAreaMetrics(category.name, dimension, studioSettings);
-      return <label className={`service-option ${selectedService ? "selected" : ""} ${areaBased ? "service-option-area" : ""}`} key={serviceKey}>
+      return <div className={`service-option ${selectedService ? "selected" : ""} ${areaBased ? "service-option-area" : ""}`} key={serviceKey}>
         <input type="checkbox" checked={selectedService} onChange={e => setPrices((current: Record<string, string>) => { const next = { ...current }; if (e.target.checked) next[serviceKey] = next[serviceKey] || ""; else delete next[serviceKey]; return next; })} />
         <span className="service-option-title">{item}</span>
         {item === "Свой вариант" && <input className="custom-service-name" onClick={e => e.stopPropagation()} value={customNames[category.name] || ""} onChange={e => setCustomNames((current: Record<string, string>) => ({ ...current, [category.name]: e.target.value }))} placeholder="Название" />}
@@ -715,7 +715,7 @@ export default function Home() {
           <input className="service-cost-input" onClick={e => e.stopPropagation()} value={costs[serviceKey] || ""} onChange={e => setCosts((current: Record<string, string>) => ({ ...current, [serviceKey]: e.target.value }))} placeholder="Расходы" inputMode="numeric" />
           <small>₽</small>
         </>}
-      </label>;
+      </div>;
     });
   };
   const monthDays = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate();
