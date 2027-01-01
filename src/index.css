@@ -1135,3 +1135,33 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
   -webkit-appearance: none;
   appearance: none;
 }
+
+
+/* Desktop dialogs live in the workspace area to the right of the fixed navigation.
+   The sidebar stays visible and never covers the left edge of a dialog or full-page work form.
+   Keep the 761px breakpoint aligned with the desktop sidebar width (184px). */
+@media (min-width: 761px) {
+  .modal-backdrop {
+    left: 184px !important;
+    right: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+  .work-fullpage-backdrop {
+    left: 184px !important;
+    right: 0 !important;
+    width: auto !important;
+    padding: 0 !important;
+  }
+  .work-fullpage-backdrop .modal-work {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+}
+
+@media (min-width: 761px) {
+  .modal-backdrop > .modal:not(.modal-work) {
+    max-width: min(760px, calc(100vw - 220px)) !important;
+  }
+}
