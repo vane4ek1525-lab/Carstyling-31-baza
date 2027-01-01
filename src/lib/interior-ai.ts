@@ -7,7 +7,14 @@ let localModel: ReturnType<typeof transformersJS> | null = null;
 
 function getLocalModel() {
   if (!localModel) {
-    const hasWebGpu = typeof navigator !== "undefined" && "gpu" in navigator;
+    // iOS Safari exposes navigator.gpu on some versions, but that does not
+    // guarantee that the bundled ONNX Runtime WebGPU backend can initialise.
+    // Keep iOS on the default WASM backend; use WebGPU only on other browsers
+    // where the API is exposed.
+    const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+    const isIOS = /iPad|iPhone|iPod/i.test(userAgent)
+      || (typeof navigator !== "undefined" && navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const hasWebGpu = !isIOS && typeof navigator !== "undefined" && "gpu" in navigator;
     const worker = new Worker(new URL("../workers/interior-ai.worker.ts", import.meta.url), { type: "module" });
     localModel = transformersJS("HuggingFaceTB/SmolVLM-256M-Instruct", {
       isVisionModel: true,
