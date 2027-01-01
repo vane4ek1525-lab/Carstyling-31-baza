@@ -1008,7 +1008,7 @@ body::after{background:radial-gradient(circle at 14% 26%,rgba(var(--neon-rgb),0.
 
 /* Full-page desktop workspace for creating and extending a work order. */
 @media (min-width: 761px) {
-  .modal-backdrop:has(.modal-work) {
+  .work-fullpage-backdrop {
     display: block;
     padding: 0 !important;
     overflow: auto !important;
